@@ -1,6 +1,6 @@
 # Current project status
 
-**Last reconciled:** 2026-11-24 UTC, at SIGN-1 on branch `sign-1` ([log](docs/sessions/2026-11-24_0034Z-agent-sign-1.md)). POST-1 entries added on `post-1` ([log](docs/sessions/2026-11-24_1740Z-agent-post-1.md)).
+**Last reconciled:** 2026-12-16 UTC, on branch `post-1` after merging `main` at `3ef59c3` ([log](docs/sessions/2026-12-16_1724Z-agent-post-1-consistency.md)). POST-1 entries: [log](docs/sessions/2026-11-24_1740Z-agent-post-1.md).
 
 **Project state:** pivoting from bond-resolved DMI vectors to the spiralization
 tensor, stiffness tensor and exchange classes ([D-007](docs/DECISIONS.md)). The
@@ -27,17 +27,14 @@ the first-order trace of the pipeline pair at q_frac = (1/4, 0, 0) gives
 y_x = +1.266 meV per Fe, against +1.2659 meV per Fe from a self-consistent SOC
 supercell ([evidence](evidence/2026-11-23-bfo-supercell/README.md)).
 
-**Integration branch / base commit:** `main` at `0a4d67c`, the PR #29 merge (REC-1). PRs #15 to #29 are merged. Tag
+**Integration branch / base commit:** `main` at `3ef59c3`, the PR #30 merge (SIGN-1). PRs #15 to #30 are merged. Tag
 `archive/bond-dmi-v3` marks `490a4e1`, the last pre-pivot commit. From TEN-02 on,
 each task gets its own branch from `main`, and the user merges each pull request.
 `feat/spiral-tensors` is retired once this handoff merges.
 
-**Handoff owner / scope:** Claude / `rec-1`, the TEN-07 Stages A to C and
-TEN-07b records, `materials/bfo/`, D-029 (docs and data only); done and awaiting
-review. Claude / `sign-1`, the TEN-07b verdict, D-020 amended, the math
-note and the `fit` sign line (SIGN-1); done and awaiting review. Claude /
-`post-1`: each SCF writes its own COCC (D-030), pipeline and
-docs; code done, awaiting review, the new build and the acceptance runs.
+**Handoff owner / scope:** Claude / `post-1`: each SCF writes its own COCC
+(D-030), pipeline and docs; code done, awaiting review, the new build and the
+acceptance runs. REC-1 and SIGN-1 are merged (PRs #29 and #30).
 One writer per branch.
 
 ## Established
@@ -156,6 +153,15 @@ operations kept, `p_D 0  p_A 1  n_twist 0`, one MAGMOM override line, directions
 - POST-1: whether the host occupations are current at the post-loop hook on the
   GPU build (acceptance A2 decides), and whether the local patch tree matches
   the Perlmutter tree that built the Sep 14 binary (Step 0).
+- Every recorded trace (TEN-06, TEN-07 Gate 3, the TEN-07b sign confirmation)
+  was read from `dump_P/COCC.dat` (`PRE_LOOP`) on the Sep 14 build. `fit` on
+  `post-1` refuses those trees, so they cannot be replayed on this branch, and
+  the results carry over to the `POST_LOOP` route only through acceptance A2.
+- TEN-07b: the record does not state that the supercell's "plus" sense is the
+  same rotation sense as the pipeline's `+q` run, and the verdict's sign rests
+  on that correspondence. The evidence README also writes the small-q check as
+  `2 |n · D · q|`, an absolute value that cannot show a sign; without it,
+  n = +x, D_xy = -2.1623 meV Å and q_y = -0.324 1/Å still give +1.40 meV per Fe.
 
 ## Retired work
 

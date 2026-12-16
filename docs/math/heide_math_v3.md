@@ -1,6 +1,6 @@
 # Agent notes for the math document
 
-**Revision 3.2, 11 November 2026; amended 24 November 2026 (D-030).** The mathematics lives in one file,
+**Revision 3.2, 11 November 2026; amended 24 November 2026 (D-020, D-030).** The mathematics lives in one file,
 `heide_math_v3.tex`. Read the TeX for any physics or pipeline work. This file no
 longer copies it (D-025); it holds only the module map and the rules below.
 Section and equation numbers are those of the TeX.
@@ -9,8 +9,10 @@ Evidence: the equations were checked numerically on spin models and repository
 fixtures. The sign correction of Section 4 rests on the VASP source and a
 bookkeeping test. The BFO supercell control has since confirmed that sign
 (D-020 amended 24 November 2026: +1.266 against +1.2659 meV per Fe, one q and
-one axis). No VASP calculation has tested this revision. Do not describe
-any result as physically validated on that basis.
+one axis). The VASP results so far (TEN-06, TEN-07, TEN-07b) were traced
+from `dump_P` on the Sep 14 build; the per-SCF `COCC.dat` of D-030 has not yet
+run in VASP. Do not describe any result as physically validated beyond those
+records.
 
 ## Where each part lands in the code
 

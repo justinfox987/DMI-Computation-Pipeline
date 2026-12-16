@@ -5,6 +5,8 @@ commit reference when available. Do not use this as a command transcript.
 
 ## Unreleased
 
+- Consistency pass after merging SIGN-1 into `post-1`: STATUS integration commit, handoff and two unresolved items (recorded traces used the `dump_P` route, which `post-1` refuses; TEN-07b does not record the plus/`+q` sense correspondence); `heide_math_v3.md` header and its stale "no VASP calculation" sentence; D-011 and D-021 point to D-030. Docs only. See the [session log](docs/sessions/2026-12-16_1724Z-agent-post-1-consistency.md).
+
 - POST-1 (D-030): each spiral SCF writes its own `COCC.dat`, so a tree no longer needs one `dump_P` job per state.
   - **Pipeline.** `LDUMPCOCC_POST = T` is a twelfth owned tag on every SCF (`spiral.FIXED`). `dmi dumps` writes `dump_C` only, without that tag (`spiral.SCF_ONLY`, formerly `SPIRAL_ONLY`); `dumps.txt` has one line; `DUMP_P`, `pack_dumps.sh` and the `--slots` and `--max-time` options of `dmi dumps` are removed (`prepare` keeps them). `trace.trace_run` reads `RUN/COCC.dat`, accepts only the label `POST_LOOP final CPROJ`, and gives a named error when the file is missing; the COCC-newer-than-OUTCAR guard of D-021 is dropped. `dumpio.load_cocc` accepts both labels, so `acceptance/m1.py` still reads a by-hand `dump_P`. New `acceptance/compare_cocc.py` prints the largest difference between a run's own COCC and its `dump_P` COCC, and T from each (acceptance A2).
   - **Patch B** (local VASP tree, not in this repository): `LDUMPCOCC_POST` and its hook after the electronic minimization; `LDUMPONLY` removed; a dump with `NCORE > 1`, a state dump without `ISYM = -1`, and `LDUMPCOCC_POST` with `LSORBIT = T` or `LDUMPCOCC` now stop the run; the tag echo prints only when a tag is set.

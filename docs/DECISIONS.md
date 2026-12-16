@@ -136,7 +136,8 @@ underdetermined: BFO's three rhombohedral axes give rank 1 of 2.
 
 ## D-011 — Use density-matrix dumps in production
 
-**Status:** accepted 2026-11-02; pending a first real dump.  
+**Status:** accepted 2026-11-02; amended by D-021 and D-030 (no `dump_P` per
+state; each SCF writes its own COCC).  
 Production `dump_P` writes COCC only. The first state of each material also writes
 CPROJ and FERWE so that M1 can compare them.
 
@@ -294,7 +295,8 @@ item 1.1.
 ## D-021 — Recompute from the VASP files; M1 once per build; no T3 runs
 
 **Status:** accepted 2026-11-11; code change pending (SIM-1). Amends D-009,
-D-011 and D-013.  
+D-011 and D-013. Its one guard (`COCC.dat` newer than OUTCAR) and the
+per-state `dump_P` are removed by D-030.  
 - Every command reads OUTCAR, OSZICAR, COCC and CSO again. `collected.json` and
   `traces.json` are reports and are never inputs. The hash, `parent.json`,
   `provenance.json`, `config.json` and OUTCAR-echo guards go. One guard stays:
