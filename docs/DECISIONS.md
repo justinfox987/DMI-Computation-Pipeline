@@ -369,6 +369,14 @@ is not computed.
 needs the relaxed energy. The spare and noise runs are what detect a wrong
 order or a different electronic branch.
 **Authority:** `plans/anisotropy-1.md`; math Revision 3.2, Section 13.
+**Amended 2026-12-19 (ANI-1), by the user's approval of the revised spec.** The
+self-consistent route stays. Second order only; order 4 is dropped, so a cubic
+magnet gets no runs. The runs are the first `p_A + 3` of a fixed direction list
+(five for a uniaxial magnet), with no spare and no noise runs, because a
+symmetry-image run can repeat the same SCF path and understate the scatter. The
+fit residual gives the errors, and four checks (A1 to A4) replace five.
+`dmi fit --anisotropy` fits the VASP files again (D-021). Authority: the revised
+`plans/anisotropy-1.md`; math Revision 3.4, Section 13. No VASP run yet.
 
 ## D-025 — One math document
 

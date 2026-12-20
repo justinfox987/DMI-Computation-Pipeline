@@ -1,6 +1,6 @@
 # Agent notes for the math document
 
-**Revision 3.3, 19 December 2026.** The mathematics lives in one file,
+**Revision 3.4, 19 December 2026.** The mathematics lives in one file,
 `heide_math_v3.tex`. Read the TeX for any physics or pipeline work. This file no
 longer copies it (D-025); it holds only the module map and the rules below.
 Section and equation numbers are those of the TeX.
@@ -24,7 +24,7 @@ as physically validated beyond those records.
 | `tensors.py` | Eqs. (1.3), (1.4) observables; Section 9.4 single solves with parity noise (9.9); Section 10 predictions and units |
 | `gates.py` | Section 11 checks C0 (with the Section 4.2 handedness), N0, I0, P0, E0, the forbidden part, the Fit residual check (applied by `tensors.tensor_fit`) and, with inversion kept, the null at every $q$ (Section 7.3); the tree trace that `fit` runs |
 | `acceptance/m1.py` | Section 11 check M1, once per build, outside the package |
-| `anisotropy.py` (later) | Section 13; spec in `plans/anisotropy-1.md` |
+| `anisotropy.py` | Section 13: the SOC runs, checks A1 to A4 and the fit of $\mathcal K$; spec in `plans/anisotropy-1.md`. The criterion (13.5) is `tensors.spiral_criterion`. No VASP run yet |
 
 ## Rules that must not drift
 

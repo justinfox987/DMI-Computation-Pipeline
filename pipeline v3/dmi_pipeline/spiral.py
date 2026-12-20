@@ -177,20 +177,20 @@ def species_types(species):
     return [symbol for symbol, _ in groupby(species)]
 
 
-def material_incar(seed):
+def material_incar(seed, fixed=FIXED, per_run=PER_RUN):
     """The user's INCAR (D-019, D-022), and one line per owned tag it sets differently.
 
-    The code writes its own value for each of the twelve tags it owns and refuses
-    tetrahedron smearing. It checks nothing else.
+    The code writes its own value for each tag it owns (the spirals' twelve by
+    default) and refuses tetrahedron smearing. It checks nothing else.
     """
     tags = incar(seed["folder"] / "INCAR")
     if "ISMEAR" in tags and numbers(tags["ISMEAR"])[0] in TETRAHEDRON:
         raise ValueError(f"ISMEAR = {tags['ISMEAR']} (tetrahedron) is refused: its energy is not variational, "
                          "so the force theorem of Section 3.2 does not hold (D-022)")
     overrides = [f"override {key}: INCAR has {' '.join(tags[key].split())}; using {value}"
-                 for key, value in FIXED.items() if key in tags and not _same(key, tags[key], value)]
+                 for key, value in fixed.items() if key in tags and not _same(key, tags[key], value)]
     overrides += [f"override {key}: INCAR has {' '.join(tags[key].split())}; using the per-run value from the seed"
-                  for key in PER_RUN if key in tags]
+                  for key in per_run if key in tags]
     return tags, overrides
 
 
@@ -234,11 +234,12 @@ def stiffness_design(s, points, basis):
 def rank_value(design):
     """Smallest singular value after scaling each column to unit norm; 0 when the
     matrix has fewer rows than columns or a zero column; None with no columns
-    (p_D = 0: nothing to determine)."""
+    (p_D = 0: nothing to determine). A column at roundoff of the largest counts as
+    zero: scaling it to unit norm would make an undetermined coefficient look sampled."""
     if not design.shape[1]:
         return None
     norms = np.linalg.norm(design, axis=0)
-    if design.shape[0] < design.shape[1] or np.any(norms == 0):
+    if design.shape[0] < design.shape[1] or np.any(norms <= 1e-9 * norms.max(initial=0)):
         return 0.0
     return float(np.linalg.svd(design / norms, compute_uv=False)[-1])
 
@@ -513,9 +514,20 @@ def write_pack(out, list_name, script_name, job_parts, command, pack):
     (out / script_name).write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
-def prepare(seed, out, job, slots=None, max_time=None):
-    """Write every F0 run, runs.txt, submit.sh, run.sh and plan.json under out; pack.sh with slots."""
-    summary = plan(seed)
+def moment_tags(seed, u):
+    """MAGMOM and M_CONSTR of one run, as lab vectors, from the magnetic sites' unit targets."""
+    lab, moments = np.zeros((len(seed["species"]), 3)), np.zeros(len(seed["species"]))
+    lab[seed["sites"]], moments[seed["sites"]] = u, seed["moments"]
+    return {"MAGMOM": " ".join(f"{x:.12g}" for x in (lab * moments[:, None]).flat),
+            "M_CONSTR": " ".join(f"{x:.12g}" for x in lab.flat)}
+
+
+def write_runs(seed, out, job, runs, command, slots=None, max_time=None):
+    """One directory per run, runs.txt, submit.sh and run.sh under out; pack.sh with slots.
+
+    runs: (name, INCAR tags, config.json entries) in submit order. Everything is checked
+    before anything is written.
+    """
     out, folder = Path(out), seed["folder"]
     if out.exists() and any(out.iterdir()):
         raise ValueError(f"{out} is not empty; do not overwrite a VASP run")
@@ -528,39 +540,39 @@ def prepare(seed, out, job, slots=None, max_time=None):
     if potcar != species_types(seed["species"]):
         raise ValueError(f"POTCAR elements {potcar} differ from POSCAR species {species_types(seed['species'])}")
     job_parts = read_job(job)
-    pack = None if slots is None else pack_header(*job_parts[1:3], slots, len(summary["points"]), max_time)
+    pack = None if slots is None else pack_header(*job_parts[1:3], slots, len(runs), max_time)
+    for name, tags, config in runs:
+        run = out / name
+        run.mkdir(parents=True)
+        (run / "INCAR").write_text("".join(f"{k} = {v}\n" for k, v in tags.items()), encoding="utf-8")
+        for file, content in shared.items():
+            (run / file).write_bytes(content)
+        manifest.save(config, run / "config.json")
+    write_array(out, "runs.txt", "submit.sh", [name for name, _, _ in runs], job_parts, command)
+    write_sequence(out, "runs.txt", "run.sh", job_parts, command)
+    if pack:
+        write_pack(out, "runs.txt", "pack.sh", job_parts, command, pack)
+    return [out / name for name, _, _ in runs]
 
-    nions, sites = len(seed["species"]), seed["sites"]
-    moments = np.zeros(nions)
-    moments[sites] = seed["moments"]
-    names = []
+
+def prepare(seed, out, job, slots=None, max_time=None):
+    """Write every F0 run, runs.txt, submit.sh, run.sh and plan.json under out; pack.sh with slots."""
+    summary = plan(seed)
+    runs = []
     for point in summary["points"]:
         u = targets(seed, point["q_frac"])
-        lab = np.zeros((nions, 3))
-        lab[sites] = u
-        tags = dict(FIXED, QSPIRAL=qspiral(point["q_frac"]),
-                    MAGMOM=" ".join(f"{x:.12g}" for x in (lab * moments[:, None]).flat),
-                    M_CONSTR=" ".join(f"{x:.12g}" for x in lab.flat))
-        run = out / point["name"]
-        run.mkdir(parents=True)
-        incar_tags = dict(summary["incar"], **tags)
-        (run / "INCAR").write_text("".join(f"{k} = {v}\n" for k, v in incar_tags.items()), encoding="utf-8")
-        for name, content in shared.items():
-            (run / name).write_bytes(content)
-        manifest.save({"q_frac": point["q_frac"], "sites": sites.tolist(), "signs": seed["signs"].tolist(),
-                       "targets": u.tolist(), "tags": tags}, run / "config.json")
-        names.append(point["name"])
-    write_array(out, "runs.txt", "submit.sh", names, job_parts, "dmi prepare")
-    write_sequence(out, "runs.txt", "run.sh", job_parts, "dmi prepare")
-    if pack:
-        write_pack(out, "runs.txt", "pack.sh", job_parts, "dmi prepare", pack)
+        tags = dict(FIXED, QSPIRAL=qspiral(point["q_frac"]), **moment_tags(seed, u))
+        runs.append((point["name"], dict(summary["incar"], **tags),
+                     {"q_frac": point["q_frac"], "sites": seed["sites"].tolist(), "signs": seed["signs"].tolist(),
+                      "targets": u.tolist(), "tags": tags}))
+    written = write_runs(seed, out, job, runs, "dmi prepare", slots, max_time)
     manifest.save({"seed": seed["text"], "symbol": summary["ops"]["symbol"],
                    "number": summary["ops"]["number"], "total": summary["ops"]["total"],
                    "dropped": summary["ops"]["dropped"], "p_D": summary["p_D"], "p_A": summary["p_A"],
                    "n_twist": summary["n_twist"], "directions": summary["directions"].tolist(),
                    "ranks": summary["ranks"],
-                   "runs": summary["points"]}, out / "plan.json")
-    return [out / name for name in names]
+                   "runs": summary["points"]}, Path(out) / "plan.json")
+    return written
 
 
 # ---- readback ------------------------------------------------------------

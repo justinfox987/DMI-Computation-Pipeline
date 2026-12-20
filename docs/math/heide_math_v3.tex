@@ -24,7 +24,7 @@
 \pagestyle{fancy}
 \fancyhf{}
 \fancyhead[L]{\small Spin-spiral tensors from DFT}
-\fancyhead[R]{\small Revision 3.3}
+\fancyhead[R]{\small Revision 3.4}
 \fancyfoot[C]{\thepage}
 \renewcommand{\headrulewidth}{0.3pt}
 \newcommand{\vct}[1]{\bm{#1}}
@@ -50,7 +50,7 @@
 {\large Computing spiralization, stiffness, exchange and anisotropy\\
 from SOC-free spin spirals and collinear SOC energies\par}
 \vspace{10mm}
-{\large Revision 3.3 \quad | \quad 19 December 2026\par}
+{\large Revision 3.4 \quad | \quad 19 December 2026\par}
 \vspace{13mm}
 \begin{abstract}
 \noindent
@@ -129,6 +129,13 @@ than three magnitudes per direction in Sections~\ref{sec:qplan}
 and~\ref{sec:fit}, adds the handedness of the BFO cycloid to
 Section~\ref{sec:predict}, and records in Section~\ref{sec:inputs} that the
 per-SCF \code{COCC} route was validated on 19 December 2026.
+
+\textbf{Revision 3.4} (19 December 2026, D-024 amended) changes
+Section~\ref{sec:mca} only, to match the module as built. The fit is second order
+only. The runs are the first $p_A+3$ directions of a fixed list, in place of fitted
+directions, one spare and two noise runs. Four checks, A1 to A4, replace five.
+The canting argument, the spiral criterion and the literature comparison stay.
+Every equation and section keeps its number.
 
 \textbf{Derived but not yet run.} The exchange classes and $T_{\rm MF}$
 (Sections~\ref{sec:classes} and~\ref{sec:predict}), the second stiffness route
@@ -1368,9 +1375,9 @@ trusts one as input.
 
 \section{Magnetocrystalline anisotropy}\label{sec:mca}
 
-This is a separate module. It shares no VASP state with the spirals, and it is
-built after the spiralization tensor works. Its specification is
-\code{plans/anisotropy-1.md}.
+This is a separate module, \code{anisotropy.py}. It shares no VASP state with
+the spirals. Its specification is \code{plans/anisotropy-1.md}. No VASP run has
+tested it yet.
 
 \subsection{Why it needs its own runs}
 
@@ -1386,28 +1393,36 @@ For site moments $\varepsilon_am_a\hat{\vct m}$, the energy per magnetic site is
 \begin{equation}\label{eq:mca}
  \boxed{E(\hat{\vct m})=E_0+\sum_{\ell=1}^{p}k_\ell\,f_\ell(\hat{\vct m}).}
 \end{equation}
-The $f_\ell$ are the polynomials in $\hat{\vct m}$ of even degree, up to a
-chosen order of 2 or 4, that every kept operation leaves unchanged, with
-constants removed. Even degree is time reversal, $E(-\hat{\vct m})=E(\hat{\vct m})$,
-and it also cancels the $\det(R)$ of an axial vector. They are built by
-averaging each monomial over $G$ and keeping the independent results. At order 2
-this is a traceless symmetric tensor,
+The $f_\ell$ are the polynomials of second degree in $\hat{\vct m}$ that every
+kept operation leaves unchanged, with constants removed. Even degree is time
+reversal, $E(-\hat{\vct m})=E(\hat{\vct m})$, and it also cancels the $\det(R)$ of
+an axial vector. Together they form a traceless symmetric tensor,
 \begin{equation}\label{eq:ktensor}
  E(\hat{\vct m})=E_0+\hat{\vct m}^T\mathcal K\,\hat{\vct m},
  \qquad \mathcal K=R\,\mathcal K\,R^T\ \text{for all }g\in G,
 \end{equation}
-with $p=p_A-1$. The counts are regression tests:
+with $p=p_A-1$. The fit needs no basis of its own. Because
+$\hat{\vct m}^TI\hat{\vct m}=1$, the constant is the trace part of one tensor with
+the symmetry of the stiffness $A$ (Section~\ref{sec:basis}):
+\[
+ E(\hat{\vct m})=\hat{\vct m}^T\mathcal K_{\rm full}\,\hat{\vct m},\qquad
+ \mathcal K=\mathcal K_{\rm full}-\tfrac13\Tr(\mathcal K_{\rm full})\,I .
+\]
 
 \begin{center}
-\begin{tabular}{@{}lccc@{}}
-\toprule Group & Example & $p$ at order 2 & $p$ at order 4\\\midrule
-Cubic & bcc Fe, FeGe & 0 & 1\\
-$3m$, $4/mmm$ & BFO & 1 & 3\\
-$mmm$ & & 2 & 5\\
-$\bar1$ & & 5 & 14\\
+\begin{tabular}{@{}llccc@{}}
+\toprule Structure & Example & $p_A$ & $p$ & Runs\\\midrule
+Cubic & bcc Fe, FeGe & 1 & 0 & none\\
+Uniaxial ($3m$, $4/mmm$) & BFO & 2 & 1 & 5\\
+Orthorhombic & & 3 & 2 & 6\\
+Triclinic & & 6 & 5 & 9\\
 \bottomrule
 \end{tabular}
 \end{center}
+
+A cubic magnet has no second-order anisotropy, so nothing is run for it.
+Fourth-order terms are not fitted; in a non-cubic magnet they appear in the
+residual (check A4).
 
 For a uniaxial group, $\mathcal K=K_c(\hat{\vct c}\hat{\vct c}^T-\tfrac13I)$ with
 \begin{equation}\label{eq:kc}
@@ -1442,34 +1457,54 @@ quantity Xu \emph{et al.} report, is not computed.
 
 \subsection{Runs and checks}
 
-The module writes $p+1$ fit directions, chosen from symmetry axes and generic
-points for the best-conditioned design matrix; one spare generic direction
-$\hat{\vct g}$; and two noise runs, $-\hat{\vct g}$ and a symmetry image
-$R\hat{\vct g}$, whose energies equal that of $\hat{\vct g}$ exactly in an ideal
-calculation. A uniaxial magnet gets five runs. Moments are written as lab
-vectors with no constraint, so they are free to cant.
+The runs are the first $p_A+3$ of a fixed list of Cartesian directions,
+normalized:
+\[
+ \hat{\vct z},\ \hat{\vct y},\ \hat{\vct x},\
+ \hat{\vct y}\pm\hat{\vct z},\ \hat{\vct x}\pm\hat{\vct z},\
+ \hat{\vct x}\pm\hat{\vct y}.
+\]
+The design matrix is that of the stiffness with every magnitude set to 1, and it
+must pass the same rank test (Section~\ref{sec:fit}); otherwise nothing is
+written. For BFO the five directions are the polar axis $\hat{\vct z}$, the
+in-plane $\hat{\vct y}$ and $\hat{\vct x}$, and the oblique
+$(\hat{\vct y}\pm\hat{\vct z})/\sqrt2$, with rank value $0.86$. Moments are written
+as lab vectors with no constraint, so they are free to cant.
+
+The fit is one least-squares solve. Its three residual degrees of freedom give
+the errors, $\sigma^2={\rm RSS}/3$ and ${\rm Cov}=\sigma^2(X^TX)^{-1}$. There are no
+separate noise runs along symmetry images: in BFO a $\pm\qh$ pair followed
+mirror-image SCF iterations, and its difference understated the scatter by about
+$700$ times. The five BFO directions are not images of each other. In a
+tetragonal magnet some are ($\hat{\vct x}$ and $\hat{\vct y}$, for example), so
+there the residual can understate the scatter. The span is the largest minus the smallest eigenvalue of
+$\mathcal K$.
 
 \begin{center}
 \begin{tabularx}{\textwidth}{@{}lY@{}}
 \toprule Check & Requirement\\\midrule
-A1 & Every run finished and reached \code{EDIFF}.\\
+A1 & The run finished and reached \code{EDIFF}, with no penalty energy.\\
 A2 & $\sum_a\varepsilon_a\vct M_a$ lies within $2^\circ$ of $\hat{\vct m}$.\\
-A3 & No site is reversed, and each $|\vct M_a|$ agrees within $2\%$ across runs.\\
-A4 & Each noise-pair difference is below $10\%$ of the energy span, with a warning above $5\%$.\\
-A5 & The spare residual is below $3\sigma$, with a warning above $2\sigma$.\\
+A3 & No site is reversed, and each $|\vct M_a|$ is within $2\%$ of its median over the runs.\\
+A4 & Every leave-one-out residual $r_i/(1-h_i)$ is below $10\%$ of the span, with a warning above $5\%$.\\
 \bottomrule
 \end{tabularx}
 \end{center}
 
-$\sigma$ is the root mean square of the noise-pair differences divided by
-$\sqrt2$. A3 and A4 detect runs that landed on different electronic branches;
-they do not prevent it. A5 detects terms beyond the chosen order. The
-thresholds are first values.
+A4 uses $r_i/(1-h_i)$, with $h_i$ the diagonal of $XX^+$, because a run with high
+leverage, such as the polar-axis run of a uniaxial magnet ($h=5/7$), pulls the fit
+toward its own error and leaves little of it in $r_i$.
+
+A run that fails A1 to A3 is dropped, and the result is then marked failed. A3
+and A4 detect runs that landed on different electronic branches; they do not
+prevent it. A4 also detects terms beyond second order. The thresholds are first
+values.
 
 \subsection{Use in the spiral criterion}
 
 For the spin plane normal to $\nh^*$, $K_s$ of Eq.~\eqref{eq:sg} is the maximum
-minus the minimum of the fitted $E(\hat{\vct m})$ on that circle. Then
+minus the minimum of the fitted $E(\hat{\vct m})$ on that circle, which is the
+difference of the two eigenvalues of $\mathcal K$ restricted to that plane. Then
 \begin{equation}\label{eq:r}
  \boxed{r^2=\frac{\pi^2}{4}\,\frac{|e^*|}{K_s},}
 \end{equation}

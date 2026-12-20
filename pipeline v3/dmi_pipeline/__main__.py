@@ -1,4 +1,4 @@
-"""Command line: plan, prepare, collect, dumps and fit (math Section 12).
+"""Command line: the spiral workflow (math Section 12) and the anisotropy runs (Section 13).
 
 Every command reads the VASP files again; JSON files other than plan.json and
 config.json are reports, never inputs (D-021).
@@ -8,7 +8,7 @@ import argparse
 from pathlib import Path
 import sys
 
-from . import spiral, tensors
+from . import anisotropy, spiral, tensors
 
 COMMANDS = {
     "plan": "Print the symmetry summary and the checked q plan; writes nothing",
@@ -17,6 +17,8 @@ COMMANDS = {
     "dumps": "Write dump_C, the one CSO dump, with submit_dumps.sh and run_dumps.sh; submits nothing",
     "fit": "Trace every ok run from the COCC.dat its SCF wrote, apply C0, N0, I0, P0 and E0, fit D and A, check the forbidden "
            "part and predict the spiral; writes traces.json and tensors.json",
+    "aniso": "Write the self-consistent SOC runs of the anisotropy, with the scripts of prepare; submits nothing",
+    "aniso-fit": "Read the anisotropy runs, apply A1 to A4 and fit K; writes anisotropy.json",
 }
 
 
@@ -42,13 +44,17 @@ def plan_lines(summary) -> list[str]:
 
 def run(args) -> int:
     """Run one command; the exit code is 1 when any run or check fails."""
-    if args.command in ("plan", "prepare"):
+    if args.command in ("plan", "prepare", "aniso"):
         seed = spiral.load_seed(args.seed)
-        print("\n".join(plan_lines(spiral.plan(seed))))
-        if args.command == "prepare":
+        summary = anisotropy.plan(seed) if args.command == "aniso" else spiral.plan(seed)
+        print("\n".join(summary["lines"] if args.command == "aniso" else plan_lines(summary)))
+        if args.command == "aniso" and not summary["runs"]:
+            return 0
+        if args.command != "plan":
             if args.max_time is not None and args.slots is None:
                 raise ValueError("--max-time applies to the pack script; give --slots too")
-            runs = spiral.prepare(seed, args.out, args.job, args.slots, args.max_time)
+            writer = anisotropy if args.command == "aniso" else spiral
+            runs = writer.prepare(seed, args.out, args.job, args.slots, args.max_time)
             pack = "" if args.slots is None else f" or sbatch pack.sh ({args.slots} at a time)"
             print(f"wrote {len(runs)} runs; submit from {args.out} with: sbatch submit.sh (array) or "
                   f"sbatch run.sh (one at a time){pack}")
@@ -62,7 +68,7 @@ def run(args) -> int:
         spiral.prepare_dumps(args.out, args.job)
         print(f"wrote dump_C; submit from {args.out} with: sbatch submit_dumps.sh or sbatch run_dumps.sh")
         return 0
-    report = tensors.fit(args.out)
+    report = anisotropy.fit(args.out) if args.command == "aniso-fit" else tensors.fit(args.out, args.anisotropy)
     print("\n".join(report["lines"]))
     return 0 if report["passed"] else 1
 
@@ -72,11 +78,14 @@ def main(argv=None) -> int:
     commands = parser.add_subparsers(dest="command", required=True)
     for name, text in COMMANDS.items():
         sub = commands.add_parser(name, help=text)
-        sub.add_argument("seed" if name in ("plan", "prepare") else "out", type=Path)
-        if name in ("prepare", "dumps"):
-            sub.add_argument("--job", type=Path, required=True,
-                             help="Slurm template that runs the Patch B build of VASP in its directory")
-        if name == "prepare":
+        sub.add_argument("seed" if name in ("plan", "prepare", "aniso") else "out", type=Path)
+        if name in ("prepare", "dumps", "aniso"):
+            sub.add_argument("--job", type=Path, required=True, help="Slurm template that runs VASP in its directory: "
+                             "the Patch B build, or any vasp_ncl for aniso")
+        if name == "fit":
+            sub.add_argument("--anisotropy", type=Path, metavar="ADIR",
+                             help="also fit this dmi aniso tree again and report K_s and r")
+        if name in ("prepare", "aniso"):
             sub.add_argument("--slots", type=int,
                              help="also write pack.sh, which keeps this many runs going in one job")
             sub.add_argument("--max-time", help="refuse a pack whose total --time exceeds this")

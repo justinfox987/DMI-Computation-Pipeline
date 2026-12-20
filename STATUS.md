@@ -1,6 +1,6 @@
 # Current project status
 
-**Last reconciled:** 2026-12-20 UTC, on branch `math-1`, at MATH-1 ([log](docs/sessions/2026-12-20_0133Z-agent-math-1.md)). Earlier: [POST-1-EV log](docs/sessions/2026-12-20_0018Z-agent-post-1-ev.md), [consistency log](docs/sessions/2026-12-16_1724Z-agent-post-1-consistency.md).
+**Last reconciled:** 2026-12-20 UTC, on branch `ani-1`, at ANI-1 ([log](docs/sessions/2026-12-20_0207Z-agent-ani-1.md)). Earlier: [MATH-1 log](docs/sessions/2026-12-20_0133Z-agent-math-1.md), [POST-1-EV log](docs/sessions/2026-12-20_0018Z-agent-post-1-ev.md).
 
 **Project state:** pivoting from bond-resolved DMI vectors to the spiralization
 tensor, stiffness tensor and exchange classes ([D-007](docs/DECISIONS.md)). The
@@ -27,13 +27,13 @@ the first-order trace of the pipeline pair at q_frac = (1/4, 0, 0) gives
 y_x = +1.266 meV per Fe, against +1.2659 meV per Fe from a self-consistent SOC
 supercell ([evidence](evidence/2026-11-23-bfo-supercell/README.md)).
 
-**Integration branch / base commit:** `main` at `aaa133a`, the PR #31 merge (POST-1). PRs #15 to #31 are merged. Tag
+**Integration branch / base commit:** `main` at `36a81fd`, the PR #32 merge (MATH-1). PRs #15 to #32 are merged. Tag
 `archive/bond-dmi-v3` marks `490a4e1`, the last pre-pivot commit. From TEN-02 on,
 each task gets its own branch from `main`, and the user merges each pull request.
 `feat/spiral-tensors` is retired once this handoff merges.
 
-**Handoff owner / scope:** Claude / `math-1`: math document Revision 3.3
-(docs only), awaiting review. POST-1 is merged (PR #31).
+**Handoff owner / scope:** Claude / `ani-1`: the anisotropy module (D-024
+amended), awaiting review. MATH-1 is merged (PR #32).
 One writer per branch.
 
 ## Established
@@ -87,8 +87,8 @@ The sign was untested until TEN-07b confirmed it on BFO (D-020, amended 2026-11-
 | FIX-2 | `trace_run` no longer compares NELECT, which the real Patch B `CSO.dat` does not print; `write_cso` fixtures match the real header | Done; found by the Fe pilot 2026-11-17; merged in PR #23, `2ceb27f` | Claude / `fix-2-cso-nelect` | 15 tests; the command-chain and Fe pilot tests run `dmi fit` on a CSO with no NELECT line and failed with the field `TypeError` before the fix ([log](docs/sessions/2026-11-17_1827Z-agent-fix-2-cso-nelect.md)) |
 | FIT-1 | Fit check on every tensor solve (D-026); TEN-06 evidence record | Done, [spec](plans/fit-1-model-check.md) approved 2026-11-17; merged in PR #24, `138c3c0` | Claude / `fit-1-model-check` | 15 tests; the real fe-k12 energies fail `Fit A` at d1_t1 (+0.258 meV against 0.064 meV) and `fit` exits 1; spin models pass; 3 mutations caught ([log](docs/sessions/2026-11-17_1855Z-agent-fit-1-model-check.md)) |
 | POST-1 | Each spiral SCF writes its own `COCC.dat` (`LDUMPCOCC_POST`); `dmi dumps` writes `dump_C` only; `LDUMPONLY` removed; the patch stops on `NCORE > 1`, `ISYM` other than -1 and SOC-contaminated dumps (D-030) | **Validated 2026-12-19** on the Nov 24 2026 build ([evidence](evidence/2026-12-19-post-1/README.md)): A0 (without `.objects`), A1 to A5 pass on a 9x9x9 BFO pair; A6 and A7 not run. Code done 2026-11-24, [spec](plans/post-1.md) | Claude / `post-1` (code, record); the user (build, runs) | 15 tests; four mutations caught; both patch validators exit 0 ([log](docs/sessions/2026-11-24_1740Z-agent-post-1.md)). **Gate:** A2 (new dump equals an old-style `dump_P` to 1e-6) and A3 to A7 on the new build |
-| MATH-1 | Math document Revision 3.3: the reviewed base text, Xu's length unit, at least three magnitudes, the BFO handedness, the per-SCF COCC route validated | Done 2026-12-20, awaiting review; the Section 14 results table was left out at the user's request | Claude / `math-1` | Compiled; no main label changes number ([log](docs/sessions/2026-12-20_0133Z-agent-math-1.md)) |
-| ANI-1 | Anisotropy module (D-024) | Deferred until the spiralization tensor works; [spec](plans/anisotropy-1.md) approved | Unassigned | Known surface recovered; A1 to A5 on a first real tree |
+| MATH-1 | Math document Revision 3.3: the reviewed base text, Xu's length unit, at least three magnitudes, the BFO handedness, the per-SCF COCC route validated | Done, merged in PR #32, `36a81fd`; the Section 14 results table was left out at the user's request | Claude / `math-1` | Compiled; no main label changes number ([log](docs/sessions/2026-12-20_0133Z-agent-math-1.md)) |
+| ANI-1 | Anisotropy module: `dmi aniso`, `dmi aniso-fit`, `dmi fit --anisotropy` (D-024 amended) | Code done 2026-12-20, awaiting review; [spec](plans/anisotropy-1.md) approved 2026-12-19. **No VASP run yet** | Claude / `ani-1` (code); the user (runs) | 16 tests, synthetic files only; three mutations caught; `prepare` output byte-identical ([log](docs/sessions/2026-12-20_0207Z-agent-ani-1.md)). A4 uses leave-one-out residuals (commit `aa817e6`). **Gate:** A1 to A4 on a first real BFO tree |
 | TEN-10 | Literature check and paper draft | Pending | Unassigned | Draft with reproducible data |
 
 Gate 3 decides the pivot. If parity fails there, use the positive control to
@@ -99,6 +99,8 @@ separate a code fault from physics before spending more runs.
 1. The user: re-converged U and J (LDA linear response); then a full
    production tree with them, with EDIFF tightened.
 2. Try `pack.sh` on Perlmutter (PACK-1, merged in PR #28).
+3. The user: five BFO anisotropy runs, `dmi aniso materials/bfo/seed.toml`
+   (ANI-1), on any `vasp_ncl` build.
 
 The production binary is the Nov 24 2026 build
 (`vasp.6.4.2 20Jul23 (build Nov 24 2026 11:59:56)`, POST-1). Trees made before
@@ -130,6 +132,12 @@ operations kept, `p_D 0  p_A 1  n_twist 0`, one MAGMOM override line, directions
 
 ## Unresolved inputs
 
+- ANI-1, for the first real tree: whether OSZICAR prints `M_int` with
+  `LSORBIT = T` at `LAMBDA = 0`; whether the moments stay within 2 degrees; the
+  residual against the span; whether all runs share one electronic branch.
+- ANI-1: the fixed directions do not determine `K` for a monoclinic cell with its
+  unique axis along z, or an orthorhombic cell with its axes 45 degrees from x
+  and y. `dmi aniso` stops there. No current material needs it.
 - Concurrent GPU `srun` steps with `--exact` inside one allocation (PACK-1):
   untested until the user runs a `pack.sh` on Perlmutter. The Perlmutter bash
   version (the pack needs 4.3 or later for `wait -n`) is also unchecked.
