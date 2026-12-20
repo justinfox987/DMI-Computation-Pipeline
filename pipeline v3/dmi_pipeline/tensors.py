@@ -148,18 +148,18 @@ def spin_wave_stiffness(a_matrix, cov_a_matrix, moment, signs):
 
 # ---- the run tree --------------------------------------------------------------
 
-def tree_symmetry(out):
-    """Structure, magnetic sites and kept operations of a tree, from plan.json and q0."""
+def tree_symmetry(out, run="q0"):
+    """Structure, magnetic sites and kept operations of a tree, from plan.json and one run."""
     out = Path(out)
     plan = manifest.load(out / "plan.json")
     seed = tomllib.loads(plan["seed"])
-    lattice, species, tau = poscar(out / "q0" / "POSCAR")
-    config = manifest.load(out / "q0" / "config.json")
+    lattice, species, tau = poscar(out / run / "POSCAR")
+    config = manifest.load(out / run / "config.json")
     sites, signs = config["sites"], config["signs"]
     if len(sites) != len(seed["sites"]):
         raise ValueError(f"N_m = {len(sites)} from config.json, but the seed in plan.json has {len(seed['sites'])} sites")
     ops = symmetry.operations(lattice, species, tau, sites, signs, seed.get("symprec", 1e-3), seed.get("spacegroup"))
-    return {"plan": plan, "seed": seed, "lattice": lattice, "species": species, "signs": signs,
+    return {"plan": plan, "seed": seed, "lattice": lattice, "species": species, "sites": sites, "signs": signs,
             "n_m": len(sites), "ops": ops,
             "inversion": any(np.allclose(R, -np.eye(3), atol=1e-8) for R in ops["rotations"])}
 
@@ -297,10 +297,31 @@ def report_tree(out, states, traces, tree):
     return report
 
 
-def fit(out):
+def spiral_criterion(prediction, aniso):
+    """K_s and r of Section 13.5 for the predicted spiral, from a passed anisotropy fit.
+
+    K_s is the eigenvalue difference of K within the plane normal to n*. A two-fold
+    degenerate n* gives the smallest and largest values over 36 axes of the set.
+    """
+    if not isinstance(prediction, dict) or prediction["n_star"] is None or prediction["degeneracy"] > 2:
+        return {"value": None, "reason": "not evaluated: no predicted spiral with a rotation axis or a plane of them"}
+    axes = np.array(prediction["n_star"])
+    if len(axes) == 2:
+        phi = np.pi * np.arange(36) / 36
+        axes = np.column_stack([np.cos(phi), np.sin(phi)]) @ axes
+    planes = [np.linalg.svd(n[None])[2][1:] for n in axes]               # two vectors normal to n
+    k_s = np.array([np.ptp(np.linalg.eigvalsh(p @ np.array(aniso["K"]["value"]) @ p.T)) for p in planes])
+    k_s[k_s < DEGENERATE * aniso["span"]["value"]] = 0                   # roundoff: no anisotropy in the plane
+    r = [np.pi / 2 * float(np.sqrt(-prediction["e_star_meV"] / k)) if k else None for k in (k_s.max(), k_s.min())]
+    return {"K_s_meV": [float(k_s.min()), float(k_s.max())], "r": r, "axes": len(axes),
+            "rule": "r = (pi/2) sqrt(|e*|/K_s), [smallest, largest]; null: K_s = 0, so r is unbounded; spiral for r > 1"}
+
+
+def fit(out, anisotropy_dir=None):
     """dmi fit: trace and check the tree from its files, then every Section 9 and
     10.1 result, written to DIR/tensors.json. A refused fit also writes
-    tensors.json, with passed false and its failures, so no older result survives."""
+    tensors.json, with passed false and its failures, so no older result survives.
+    anisotropy_dir: a dmi aniso tree, fitted again here for the spiral criterion."""
     out = Path(out)
     try:
         states = spiral.read_runs(out)
@@ -309,6 +330,15 @@ def fit(out):
         failures = traces["failures"]
         if not failures:
             report = report_tree(out, states, traces, tree)
+            if anisotropy_dir is not None:
+                from . import anisotropy                 # here, because it imports this module
+                aniso, other = anisotropy.fit(anisotropy_dir), tree_symmetry(anisotropy_dir, "m1")
+                if not aniso["passed"]:
+                    raise ValueError(f"{anisotropy_dir} refused: {'; '.join(aniso['failures'])}")
+                if (any(tree[key] != other[key] for key in ("species", "sites", "signs"))
+                        or not np.allclose(tree["lattice"], other["lattice"], rtol=0, atol=1e-6)):
+                    raise ValueError(f"{anisotropy_dir} holds another structure or sign pattern")
+                report["spiral_criterion"] = spiral_criterion(report["prediction"], aniso)
             manifest.save(report, out / "tensors.json")
             report["lines"] = traces["lines"] + _lines(report)
             return report
@@ -355,6 +385,14 @@ def _lines(report):
             lines.append(f"Fit {name}  pass, worst residual {abs(c['worst']):.3g} meV of bound {c['bound']:.3g} meV")
         else:
             lines.append(f"Fit {name}  FAIL: {c['row']} residual {c['worst']:+.3g} meV, bound {c['bound']:.3g} meV")
+    if "spiral_criterion" in report:
+        c = report["spiral_criterion"]
+        if "r" not in c:
+            lines.append(f"spiral criterion {c['reason']}")
+        else:
+            low, high = ("unbounded" if x is None else f"{x:.3g}" for x in c["r"])
+            lines.append(f"K_s {c['K_s_meV'][0]:.4g} to {c['K_s_meV'][1]:.4g} meV per site, r {low} to {high} "
+                         f"over {c['axes']} axes (spiral for r > 1)")
     null = report["null"]
     lines.append(f"Null at every q: {null['detail']}" if null["passed"] is None else
                  f"Null at every q: pass, worst |T| {null['value']['worst_eV']:.2e} eV")

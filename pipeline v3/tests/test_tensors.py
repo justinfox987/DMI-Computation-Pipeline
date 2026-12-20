@@ -17,6 +17,7 @@ from dmi_pipeline.gates import gate_forbidden
 from dmi_pipeline.realized import incar
 from dmi_pipeline.trace import split_operator
 from tests.fixtures import bfo, make_clean_cso, write_cocc, write_cso
+from tests.test_anisotropy import K_C, anisotropy_tree
 from tests.test_spiral import SEED, finish, material
 from tests.test_symmetry import fege
 
@@ -213,6 +214,23 @@ def test_command_chain(tmp_path, capsys):
     traces = manifest.load(out / "traces.json")
     assert traces["passed"] and traces["checks"]["C0"]["passed"] and traces["checks"]["N0"]["passed"]
     assert all(g["passed"] for name in ("P0", "E0") for g in traces["checks"][name].values())
+
+    # --anisotropy adds K_s and r (Section 13.5) and changes nothing else. n* lies in the basal
+    # plane of a uniaxial K, so K_s = |K_c| on every sampled axis.
+    plain, aniso = report, tmp_path / "aniso"
+    energies = anisotropy_tree(path, job, aniso)
+    assert main(["fit", str(out), "--anisotropy", str(aniso)]) == 0
+    report = manifest.load(out / "tensors.json")
+    criterion = report.pop("spiral_criterion")
+    assert report == plain and criterion["axes"] == 36
+    assert criterion["K_s_meV"] == pytest.approx([abs(K_C)] * 2)
+    assert criterion["r"] == pytest.approx([np.pi / 2 * np.sqrt(abs(plain["prediction"]["e_star_meV"] / K_C))] * 2)
+    # A K along x instead: the plane normal to n* = y holds both eigenvalues, the one normal to x none.
+    tilted = tensors.spiral_criterion(plain["prediction"], {"K": {"value": np.diag([2, -1, -1]) / 3}, "span": {"value": 1}})
+    assert tilted["K_s_meV"] == pytest.approx([0, 1], abs=0.01)
+    finish(aniso / "m4", energy=energies["m4"] + 1e-3, rotate_deg=0)     # A4 fails, so fit refuses the tree
+    assert main(["fit", str(out), "--anisotropy", str(aniso)]) == 1
+    assert "A4 m4" in capsys.readouterr().err and not manifest.load(out / "tensors.json")["passed"]
 
     def refused(*messages):
         capsys.readouterr()

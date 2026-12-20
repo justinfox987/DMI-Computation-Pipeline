@@ -1,172 +1,176 @@
 # Anisotropy 1 spec: `dmi aniso` and `dmi aniso-fit`
 
-Status: design approved by the user on 2026-11-11, with the decisions at the
-end. **Deferred:** build this after the spiralization tensor calculation works on
-VASP output. No code is written.
+Status: **approved by the user on 2026-12-19.** It replaces the
+design approved on 2026-11-11. The revision keeps the
+physics route (self-consistent SOC energies, D-024) and removes machinery: one
+polynomial order, no new symmetry code, no noise pairs, four checks.
 
-Physics authority: math Revision 3.2, Section 13, with Section 10.3 for the
-spiral criterion. Decision record: D-024. This module
-shares no VASP state with the spiral workflow. It reuses the seed, the symmetry
-module, the POSCAR/INCAR readers, the job-array writer and the `M_int` reader.
+Physics authority: math Revision 3.3, Section 13, with Section 10.3 for the
+spiral criterion. Section 13 needs the amendment listed under "Documents".
 
 ## What it computes
 
-The energy of the uniform order parameter as a function of its direction
-$\hat m$, with site moments $\varepsilon_a m_a\hat m$:
+The energy per magnetic site of the collinear pattern as a function of its
+direction $\hat m$, with site moments $\varepsilon_a m_a\hat m$, at second
+order in $\hat m$:
 
-$$E(\hat m)=E_0+\sum_{\ell=1}^{p}k_\ell\,f_\ell(\hat m).$$
+$$E(\hat m)=\hat m^{T}\mathcal K_{\rm full}\,\hat m,\qquad
+\mathcal K_{\rm full}=R\,\mathcal K_{\rm full}\,R^{T}\ \text{for every kept operation}.$$
 
-The $f_\ell$ are the polynomials in $\hat m$ of even degree up to `order` that
-the kept operations leave unchanged, with constants removed. Even degree is
-time reversal, $E(-\hat m)=E(\hat m)$. At `order = 2` this is the traceless
-tensor $\hat m^T\mathcal K\hat m$. Energies are per magnetic site.
+$\mathcal K_{\rm full}$ is a symmetric tensor with the same symmetry rule as
+the stiffness $A$. Its trace part is the constant $E_0$, because
+$\hat m^{T}I\,\hat m=1$. The anisotropy is the traceless part,
+$\mathcal K=\mathcal K_{\rm full}-\tfrac13\operatorname{Tr}(\mathcal K_{\rm full})\,I$.
 
-The basis is built numerically, for any group: average each monomial over the
-kept rotations, evaluate on random unit vectors, subtract the mean, and keep the
-independent columns by singular values. A prototype gives (run):
+So the basis is the existing `symmetry.stiffness_basis`, the unknowns are its
+$p_A$ coefficients, and the number of anisotropy constants is $p=p_A-1$.
+Nothing new is derived from the group.
 
-| Structure | Kept operations | `p` at order 2 | `p` at order 4 |
+| Structure | $p_A$ | $p$ | Runs |
 |---|---|---|---|
-| bcc Fe | 96 | 0 | 1 |
-| FeGe | 12 | 0 | 1 |
-| BFO | 6 | 1 | 3 |
-| Tetragonal FM | 16 | 1 | 3 |
-| Orthorhombic FM | 8 | 2 | 5 |
-| Triclinic FM | 2 | 5 | 14 |
+| BFO (3m) | 2 | 1 | 5 |
+| Tetragonal | 2 | 1 | 5 |
+| Orthorhombic | 3 | 2 | 6 |
+| Triclinic | 6 | 5 | 9 |
+| Cubic (bcc Fe, FeGe) | 1 | 0 | none |
 
-These match the known counts, and they become the regression table.
+**Order 4 is dropped.** A cubic magnet has no second-order anisotropy, so the
+command prints that and writes nothing. Fourth-order terms in a non-cubic
+magnet show up in the residual (check A4).
 
 ## Which runs it chooses
 
-1. **Fit directions:** `p + 1` directions that determine $E_0$ and the $k_\ell$.
-   Candidates are the Cartesian axes, every rotation axis and mirror normal of
-   the kept operations, their pairwise sums and differences, and 40 fixed
-   generic points. A greedy choice maximizes the smallest singular value of the
-   design matrix, which must exceed 0.1 (the `RANK_FLOOR` already used for `q`).
-2. **One spare direction:** generic, not used to size the fit. Its residual
-   exposes terms beyond `order`. In the prototype, an order-2 fit of a 3m
-   surface with a $\cos^4\theta$ term misses the spare by exactly that term.
-3. **Noise pairs** on the spare $\hat g$, both exactly equal in the ideal case:
-   $-\hat g$ (time reversal) and $R\hat g$ for one kept operation with
-   $R\hat g\neq\pm\hat g$ (omitted when no such operation exists).
+`p_A + 3` directions: the first ones of a fixed list of Cartesian directions,
 
-BFO at order 2: $\hat c$, one in-plane axis, the spare and two noise runs, so
-5 runs. A cubic magnet needs `order = 4` and also gets 5. `p = 0` at the
-requested order writes nothing and says so.
+    z, y, x, y+z, y-z, x+z, x-z, x+y, x-y, x+y+z, ...
 
-## Inputs written
+normalized. No search. For BFO these are $\hat z$ (the polar axis in the
+committed POSCAR), two in-plane directions and two oblique ones. The design
+matrix is `stiffness_design` with every magnitude set to 1, and its
+`rank_value` must exceed `RANK_FLOOR`, the test already used for $A$
+(0.86 for BFO, 0.87 for a triclinic cell in a prototype). If it fails, the
+command stops.
 
-One directory per run, named `m1` ... `mN`, with the user's POSCAR, KPOINTS and
-POTCAR copied unchanged. The INCAR is the material INCAR (D-019) with:
+The three extra directions give three residual degrees of freedom. They replace
+the spare and the two noise runs of the earlier design. Reason: on BFO, a $\pm q$
+pair followed mirror-image SCF iterations, so its difference understated the
+real scatter by about 700 times. A time-reversed or symmetry-image run is
+likely to do the same. Runs along different directions are independent SCFs,
+so their residual is an honest measure.
+
+## Inputs written (`dmi aniso SEED --job JOB --out DIR`)
+
+One directory per run, `m1` ... `mN`, written by the same routine as
+`dmi prepare`: the run loop of `spiral.prepare` is factored into one helper that
+both commands call, with identical output for `prepare`. It copies POSCAR,
+KPOINTS and POTCAR, writes `runs.txt`, `submit.sh` and `run.sh`, and `pack.sh`
+with `--slots`.
+
+The INCAR is the material INCAR (`material_incar`, D-019) with:
 
 - set by the code: `LNONCOLLINEAR = T`, `LSORBIT = T`, `SAXIS = 0 0 1`,
   `ISYM = -1`, `I_CONSTRAINED_M = 1`, `LAMBDA = 0`, and `MAGMOM` and `M_CONSTR`
   as lab vectors $\varepsilon_a m_a\hat m$;
-- removed, with one printed line each: `LSPIRAL`, `QSPIRAL`, `LZEROZ`, `ENINI`
-  and any `MAGMOM` in the material INCAR.
+- removed, with one printed line each: `LSPIRAL`, `QSPIRAL`, `LZEROZ`, `ENINI`,
+  `LDUMPCOCC_POST`.
 
-`LAMBDA = 0` applies no constraint, so the moments are free to cant. The tags
-exist only so that OSZICAR prints `M_int`. Every run starts from scratch, with
-no shared CHGCAR or WAVECAR. All other settings, including the mesh and the
-convergence, are the user's and are not checked.
-
-`aniso.json` records the seed text, the group, `order`, `p`, the basis as
-monomial coefficients, and each run's direction and role. `submit.sh` is the
-same Slurm array as `prepare` writes. Nothing is submitted.
+`LAMBDA = 0` applies no constraint, so the moments are free to cant; the tags
+exist only so that OSZICAR prints `M_int`. Every run starts from scratch. No
+patch is needed, so any `vasp_ncl` build runs these. All other settings are the
+user's and are not checked.
 
 ## Readback, checks and the fit (`dmi aniso-fit DIR`)
 
-Every run is read fresh each time; no intermediate file is trusted. Per run:
-the final `free energy TOTEN`, the last `M_int` block, "EDIFF is reached" and
-the timing footer. Then:
+Each run is read with the existing `read_static`: the final free energy, the
+last `M_int` block and the cell moment. That call already refuses an
+unfinished run, one that missed `EDIFF`, and a nonzero penalty.
 
 | Check | Requirement | What it catches |
 |---|---|---|
-| A1 Converged | Each run finished and reached `EDIFF` | Unfinished runs |
-| A2 Direction held | $\hat L=\sum_a\varepsilon_aM_a/|\cdot|$ within 2° of $\hat m$ | Moments that rotated away |
-| A3 Pattern held | Every $\varepsilon_aM_a\cdot\hat m>0$ and $|M_a|$ within 2% across runs | Flipped sites, collapsed moments, another electronic branch |
-| A4 Noise floor | Each noise-pair difference below 10% of the energy span; warning above 5% | Branch differences, loose convergence, symmetry-breaking settings |
-| A5 Order | Spare residual below 3 times the noise floor; warning above 2 times | Terms beyond `order` |
+| A1 Converged | `read_static` accepts the run | Unfinished runs |
+| A2 Direction held | $\sum_a\varepsilon_a\vec M_a$ within 2° of $\hat m$ | Moments that rotated away |
+| A3 Pattern held | Every $\varepsilon_a\vec M_a\cdot\hat m>0$, and each $\lvert\vec M_a\rvert$ within 2% across runs | Flipped sites, another electronic branch |
+| A4 Fit | Every residual below 10% of the span; warning above 5% | Noise, branch differences, terms beyond second order |
 
-The fit is one least-squares solve over all passing runs. The noise floor
-$\sigma$ is the RMS of the noise-pair differences divided by $\sqrt2$, and the
-coefficient errors follow from the same pseudoinverse. A failed A1 to A3 drops
-that run; if the rest no longer determine the fit, the command stops. A failed
-A4 or A5 still writes the result, marked failed, and exits 1. A warning is
-printed and recorded in `anisotropy.json`, and does not change the exit code.
+The fit is one ordinary least-squares solve of $E_i/N_{\rm m}$ on the design
+above. The span is the largest minus the smallest eigenvalue of $\mathcal K$.
+Errors come from the residual: $\sigma^2=\mathrm{RSS}/3$ and
+$\operatorname{Cov}=\sigma^2(X^TX)^{-1}$. A run that fails A1 to A3 is dropped;
+if the rest no longer pass the rank test, the command stops. A failed A4 still
+prints the result, marked failed, and exits 1.
 
-`anisotropy.json` holds, per magnetic site in meV:
+Printed and written to `anisotropy.json` (a report, never an input, D-021), in
+meV per magnetic site:
 
-- each run: direction, role, `E`, `M_int`, the angle of $\hat L$ from $\hat m$,
+- each run: direction, energy, the angle of the staggered moment from $\hat m$,
   and the net moment (the canting);
-- $k_\ell\pm\sigma$ with the basis; at order 2 also $\mathcal K$, its
-  eigenvalues and axes;
-- the easy and hard directions and the span, from the fitted surface on a
-  fine grid;
-- for a uniaxial group, $K_c=E_\parallel-E_\perp$ in the document's convention
-  ($K_c>0$ easy-plane);
-- every check with its value, its threshold and any warning.
+- $\mathcal K$ with its eigenvalues and axes, and the span;
+- when two eigenvalues are equal, $K_c=E_\parallel-E_\perp$ in the document's
+  convention ($K_c>0$ easy-plane);
+- every check with its value and threshold.
 
 ## Use by `dmi fit`
 
-`dmi fit DIR --anisotropy ADIR` reads `anisotropy.json`, refuses it unless A1
-to A5 passed, and evaluates the fitted surface on the circle normal to $\hat n^*$.
-$K_s$ is its maximum minus its minimum, and
+`dmi fit DIR --anisotropy ADIR` runs the anisotropy fit on `ADIR` again, from
+its VASP files, and refuses it unless A1 to A4 passed. For a rotation axis
+$\hat n$, $K_s$ is the difference of the two eigenvalues of $\mathcal K$
+restricted to the plane normal to $\hat n$, and
 
-$$r^2=\frac{\pi^2}{4}\,\frac{|e^*|}{K_s}.$$
+$$r^2=\frac{\pi^2}{4}\,\frac{\lvert e^*\rvert}{K_s}.$$
 
-When $\hat n^*$ is degenerate, it reports the range of $r$ over the degenerate
-set. Without the flag, `fit` is unchanged.
-
-## Seed
-
-One new optional key, `anisotropy_order`, 2 (default) or 4. `sites`, `signs`,
-`moments`, `spacegroup` and `symprec` are reused; `t` is ignored.
+When $\hat n^*$ is degenerate (as in BFO), it reports the smallest and largest
+$r$ over 36 axes sampled in the degenerate set. Without the flag, `fit` is
+unchanged.
 
 ## Code and tests
 
-One module, `anisotropy.py`, estimated at 200 lines, plus about 25 in
-`__main__.py` and `tensors.py`. Two tests, for a total of 23:
+- `anisotropy.py`, about 110 lines: the direction list, `prepare`, `fit`.
+- `spiral.py`: the run-writing helper factored out of `prepare`; no behaviour
+  change. `__main__.py`: two commands and one flag. `tensors.py`: about 15 lines
+  for $K_s$ and $r$.
+- No seed change. `t` is read and ignored.
+- One new test, for 16 in total: a synthetic tree with a known $\mathcal K$
+  comes back; then one fault each for A2 (rotated moment), A3 (flipped site)
+  and A4 (one energy shifted by 20% of the span) fails its own check, and a
+  7% shift warns and passes. The existing command-chain test must give
+  byte-identical `prepare` output after the refactor.
+- Mutations before reporting: the trace part left in $\mathcal K$; the A4
+  bound removed; `LSORBIT` left `F`.
 
-1. the table above, and exact recovery of a known order-4 3m surface from the
-   chosen directions;
-2. a synthetic tree end to end: a known $\mathcal K$ comes back; then one fault
-   each for A2 (rotated moment), A3 (flipped site), A4 (shifted pair) and A5
-   (added quartic term) must fail its own check, and a pair shifted by 7% and a
-   spare off by 2.5 sigma must each warn and still pass.
+## Documents
+
+Math Section 13 (as Revision 3.4): second order only; the run set above; the
+check table with A1 to A4; the BFO example with five directions. D-024 amended.
+`docs/seed_file.md`, STATUS, CHANGELOG.
 
 ## VASP facts the first real tree settles
 
-1. Whether OSZICAR prints `M_int` with `LSORBIT = T`, `I_CONSTRAINED_M = 1`
-   and `LAMBDA = 0`, in Cartesian components at `SAXIS = 0 0 1`.
+1. Whether OSZICAR prints `M_int` with `LSORBIT = T`, `I_CONSTRAINED_M = 1` and
+   `LAMBDA = 0`. The constrained SOC supercell runs of TEN-07b suggest it does.
 2. Whether moments seeded along $\hat m$ stay within 2° through the SCF.
-3. The size of the noise floor against the span, which decides whether the
-   user's convergence settings are enough.
-
-Until then every statement here is algebra or a synthetic test.
+3. The size of the residual against the span. Published $\lvert K_c\rvert$ for
+   BFO is 19 to 69 µeV per Fe, so A4 allows 2 to 7 µeV. The Stage A spiral
+   energies scattered by 6.6 µeV rms around their fit.
+4. Whether five from-scratch DFT+$U$ runs with SOC land on the same electronic
+   branch.
 
 ## Limits
 
-- The force-theorem value, which is what Xu et al. report, is not computed.
-  The result includes canting, so the two are not expected to agree.
-- From-scratch runs can land on different electronic branches. A3 and A4
-  detect that; they do not prevent it.
-- The thresholds (2°, 2%, 10% with a warning at 5%, 3 sigma with a warning at
-  2 sigma) are first values, to be revised from the first real tree.
+- Second order only: nothing for cubic magnets, and no in-plane anisotropy for
+  a uniaxial one.
+- The force-theorem value, which Xu et al. report, is not computed. The result
+  includes canting, so the two are not expected to agree.
+- The magnetic dipole-dipole contribution is not included.
+- Like $\mathcal D$ and $A$, the result is expected to depend on the Fe $U$.
+- The thresholds (2°, 2%, 10% with a warning at 5%) are first values.
 
-## Decisions (user, 2026-11-11)
+## Decisions for the user (changes from 2026-11-11)
 
-1. Self-consistent SOC total energies are the one route.
-2. The code writes `submit.sh`; the user submits (D-006).
-3. Keep five runs for a uniaxial magnet: the fit directions, the spare and both
-   noise runs.
-4. The thresholds are accepted as starting values, with two warnings added: a
-   noise-pair difference above 5% of the span, and a spare residual above
-   2 sigma.
-5. Build after the spiralization tensor calculation.
-
-## Open when the build starts
-
-1. Whether `dmi fit --anisotropy` is part of this task.
-2. Whether the module uses the current readers or the leaner ones of
-   `plans/simplify-1.md` items 2.5 and 2.6, depending on what is merged by then.
+1. Second order only; order 4 dropped.
+2. `p_A + 3` fixed directions and one residual check, in place of the fit
+   directions, one spare and two noise runs. A uniaxial magnet still gets five
+   runs. The "spare above 2 sigma" warning goes; the 5% warning stays.
+3. `dmi fit --anisotropy` is part of this task, and it recomputes from the VASP
+   files.
+4. Unchanged: self-consistent SOC energies are the one route; the code writes
+   the job scripts and the user submits; every run starts from scratch.

@@ -135,6 +135,34 @@ hand in one run directory: that run's INCAR without `LDUMPCOCC_POST`, plus
 `LDUMPCPROJ = T`, `LWAVE = F` and `LCHARG = F`, with links to the run's
 `WAVECAR` and `CHGCAR`.
 
+## Anisotropy runs (`dmi aniso`, ANI-1)
+
+```bash
+dmi aniso     materials/bfo/seed.toml --job job.sh --out ANI [--slots N] [--max-time HH:MM:SS]
+cd ANI && sbatch submit.sh           # or run.sh, or pack.sh with --slots, as above
+dmi aniso-fit ANI                    # checks A1 to A4, K, the span and K_c; writes anisotropy.json
+dmi fit RUNS --anisotropy ANI        # fits ANI again from its VASP files; adds K_s and r
+```
+
+`aniso` uses the same seed and material folder; `t` and `directions` are read and
+ignored. It writes `m1` to `mN`, one self-consistent SOC run per moment
+direction: five for a uniaxial magnet, none for a cubic one, whose second-order
+anisotropy vanishes. The directions are the first `p_A + 3` of a fixed Cartesian
+list, so they depend on how the POSCAR is oriented. If they do not determine `K`
+the command stops; this happens for a monoclinic cell with its unique axis
+along z. No patch is needed: any `vasp_ncl` build runs these.
+
+The code sets `LNONCOLLINEAR = T`, `LSORBIT = T`, `SAXIS = 0 0 1`, `ISYM = -1`,
+`I_CONSTRAINED_M = 1`, `LAMBDA = 0`, `MAGMOM` and `M_CONSTR`, and removes
+`LSPIRAL`, `QSPIRAL`, `LZEROZ`, `ENINI` and `LDUMPCOCC_POST`, with one printed
+line for each tag of the material `INCAR` it changes.
+
+`aniso-fit` drops a run that fails A1 (finished), A2 (direction held) or A3
+(pattern held) and still fits the rest, but any failed check makes it exit 1, and
+`fit --anisotropy` then refuses the tree. `r > 1` means a spiral beats the
+collinear state (math Section 13.5). When the predicted rotation axis is
+degenerate, `r` is a range over 36 axes.
+
 ## Example
 
 The site, sign and moment values come from the old Fe pilot. The `t` values are
