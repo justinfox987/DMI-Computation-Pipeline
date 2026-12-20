@@ -24,7 +24,7 @@
 \pagestyle{fancy}
 \fancyhf{}
 \fancyhead[L]{\small Spin-spiral tensors from DFT}
-\fancyhead[R]{\small Revision 3.2}
+\fancyhead[R]{\small Revision 3.3}
 \fancyfoot[C]{\thepage}
 \renewcommand{\headrulewidth}{0.3pt}
 \newcommand{\vct}[1]{\bm{#1}}
@@ -50,7 +50,7 @@
 {\large Computing spiralization, stiffness, exchange and anisotropy\\
 from SOC-free spin spirals and collinear SOC energies\par}
 \vspace{10mm}
-{\large Revision 3.2 \quad | \quad 11 November 2026\par}
+{\large Revision 3.3 \quad | \quad 19 December 2026\par}
 \vspace{13mm}
 \begin{abstract}
 \noindent
@@ -73,8 +73,11 @@ calculation on collinear states, described in Section~\ref{sec:mca}.
 Revision 2.4. It keeps the generalized-Bloch states, Patch B frozen-state
 trace and lab-frame moment readback. It removes the constrained families F1 and
 F2, the bond basis and the paired bond rows. The new equations were checked
-numerically on spin models and repository fixtures. No VASP calculation has
-yet tested this revision.
+numerically on spin models and repository fixtures. VASP runs have since tested
+the trace machinery on bcc Fe (17 November 2026), the full fit on BFO with
+LSDA$+U$ (20 to 23 November 2026), the sign of the trace against a
+self-consistent SOC supercell (24 November 2026), and the per-SCF
+\code{COCC} route on the 24 November 2026 build (19 December 2026).
 
 \textbf{Revision 3.1} (9 November 2026) adds the smearing row to the
 Section~\ref{sec:frames} input table and states in the same section why the
@@ -107,6 +110,31 @@ when it ends, so Sections~\ref{sec:frames}, \ref{sec:inputs} and
 \ref{sec:walkthrough} no longer have a \code{dump_P} run per state. No
 equation changes.
 
+\textbf{Revision 3.3} (19 December 2026) makes seven corrections: the
+tested-status sentence above, the factor $\tfrac12$ in
+Section~\ref{sec:paw}, the size of the energy scatter and the conditioning
+numbers in Section~\ref{sec:fit}, the sign argument for the $y$ and $z$ axes in
+Section~\ref{sec:checks}, and the literature anisotropy values and the
+spiral-criterion numbers in Section~\ref{sec:mca}. It also adds explanation
+from the user's own write-up: the argument in ten steps and the meaning of
+each energy term (Section~\ref{sec:overview}); the stationarity argument, the
+symmetry behind the generalized Bloch theorem and the phase-relaxation step
+(Section~\ref{sec:dft}); the explicit SOC operator and its PAW reduction
+(Section~\ref{sec:paw}); a table of what is read from VASP
+(Section~\ref{sec:inputs}); and why the target is tensors and not bond vectors
+(Section~\ref{sec:model}). Every existing equation and section keeps its
+number; the new displays and subsections are unnumbered. It then states
+Xu's length unit in Sections~\ref{sec:checks} and~\ref{sec:mca}, allows more
+than three magnitudes per direction in Sections~\ref{sec:qplan}
+and~\ref{sec:fit}, adds the handedness of the BFO cycloid to
+Section~\ref{sec:predict}, and records in Section~\ref{sec:inputs} that the
+per-SCF \code{COCC} route was validated on 19 December 2026.
+
+\textbf{Derived but not yet run.} The exchange classes and $T_{\rm MF}$
+(Sections~\ref{sec:classes} and~\ref{sec:predict}), the second stiffness route
+(Section~\ref{sec:checks}), the magnon formula~\eqref{eq:magnon} on a real
+material, and all of Section~\ref{sec:mca}.
+
 \textbf{Build.} Run \code{latexmk -pdf heide_math_v3.tex}, or run
 \code{pdflatex} twice. All text, equations and references are in this file.
 \end{titlepage}
@@ -118,6 +146,38 @@ equation changes.
 
 \section{What the calculation measures}\label{sec:overview}
 
+\subsection*{The argument in ten steps}
+
+\begin{enumerate}[leftmargin=1.8em]
+\item Twist a collinear magnet slowly. The energy changes quadratically in the
+twist $\qh$; the coefficient is the stiffness $A$. Without inversion symmetry
+there is also a term linear in $\qh$, the spiralization $\Dt$, which prefers
+one handedness.
+\item $A$ and $\Dt$, together with the anisotropy, decide how slowly varying
+spin textures behave.
+\item Without SOC, every spiral fits in the chemical cell by the generalized
+Bloch theorem, so $A$ is cheap to compute.
+\item $\Dt$ needs SOC, and SOC breaks the generalized Bloch theorem. But $\Dt$
+is first order in SOC, so it is the expectation value of the SOC operator in
+the SOC-free spiral.
+\item In PAW that expectation value is an on-site trace of two objects: the SOC
+operator of each atom and the spin-resolved occupancy matrix of the spiral.
+\item Without SOC, spin space and the lattice are decoupled. One computed
+spiral is therefore the spiral about \emph{every} rotation axis, up to a
+global spin rotation, and the trace returns a three-vector with one component
+per axis.
+\item A pair $(+\qh,-\qh)$ separates the two tensors: the even part of the
+energy gives $A$ and the odd part of the trace gives $\Dt$.
+\item Symmetry says which components must vanish. We fit without it and then
+use it as a check.
+\item BFO has one number in $\Dt$ and two in $A$. They give a pitch of 76 nm
+against 62 nm in experiment.
+\item Whether the cycloid or the collinear state wins is decided by the
+anisotropy, which is second order in SOC and needs its own runs.
+\end{enumerate}
+
+\subsection*{The spiral and its energy}
+
 We consider a magnet with one slowly varying order parameter: a ferromagnet,
 or a collinear pattern of site signs $\varepsilon_a=\pm1$ in the magnetic
 primitive cell. A flat spiral twists that pattern with wavevector $\qh$ about
@@ -128,6 +188,14 @@ a spin-rotation axis $\nh$:
  +\hat{\vct e}_2\sin(\qh\cdot\vct r)\bigr],
  \qquad \hat{\vct e}_1\times\hat{\vct e}_2=\nh.
 \end{equation}
+The two vectors are independent. $\qh$ lives in real space and sets the
+wavelength, $\lambda=2\pi/|\qh|$. $\nh$ lives in spin space: it is the axis the
+spins rotate about, and a flat spiral has no spin component along it. Their
+relative orientation names the texture: $\qh\perp\nh$ is a cycloid (N\'eel
+type) and $\qh\parallel\nh$ is a helix (Bloch type). The pairs $(\qh,\nh)$ and
+$(-\qh,-\nh)$ describe the same spiral, so at fixed $\nh$ the sign of $\qh$ is
+the handedness.
+
 For long wavelengths, the energy per magnetic site relative to $\qh=0$ is
 \begin{equation}\label{eq:energy}
  \boxed{e(\qh,\nh)=\qh^{T}A\,\qh+\nh^{T}\Dt\,\qh+O(q^3).}
@@ -135,7 +203,22 @@ For long wavelengths, the energy per magnetic site relative to $\qh=0$ is
 $A$ is the symmetric \emph{stiffness tensor}; it comes from SOC-free exchange.
 $\Dt$ is the $3\times3$ \emph{spiralization tensor}; it comes from SOC at first
 order. Anisotropy is second order in SOC and is treated separately in
-Section~\ref{sec:mca}.
+Section~\ref{sec:mca}. Term by term:
+\begin{itemize}
+\item $\qh^{T}A\,\qh$ is the exchange cost of the twist. It does not depend on
+$\nh$, because without SOC the energy cannot see how the spins are oriented
+relative to the lattice. It is even in $\qh$, because the two handednesses are
+related by a global spin rotation. Only the symmetric part of a matrix enters
+a quadratic form, so $A=A^T$; it is a matrix and not a number because the cost
+depends on the direction of travel.
+\item $\nh^{T}\Dt\,\qh$ exists only with SOC, which ties spin space to the
+lattice, so the energy now depends on $\nh$. It is odd in $\qh$. In $\Dt_{ij}$
+the first index is the rotation axis and the second is the propagation
+direction: $\Dt_{xy}$ is the energy slope for a spiral that rotates about
+$\hat{\vct x}$ and propagates along $\hat{\vct y}$.
+\item No term depends on $\nh$ alone at this order. That term is the
+anisotropy, which is of order $q^0$.
+\end{itemize}
 
 Two measured quantities isolate these tensors. Let $T_\alpha(\qh)$ be the
 first-order SOC energy per calculation cell with the operator selecting
@@ -147,7 +230,11 @@ cell. Then
  g(\qh)&=\frac{E(\qh)+E(-\qh)-2E(0)}{2\Nm}
  =\qh^{T}A\,\qh+O(q^4).\label{eq:g}
 \end{align}
-$\Nm$ is the number of magnetic sites in the calculation cell. Note the factor
+$\Nm$ is the number of magnetic sites in the calculation cell. $y_\alpha$ is
+the full first-order energy difference between the two handednesses, per site.
+$E$ should be exactly even and $T_\alpha$ exactly odd, so the part of each
+with the wrong parity measures the numerical noise: every pair both isolates a
+tensor and estimates its own error (Section~\ref{sec:fit}). Note the factor
 of two in Eq.~\eqref{eq:y}. It is the same paired observable as Revision 2.4,
 with \emph{no additional factor of one-half}.
 
@@ -184,6 +271,22 @@ small SOC coupling. Stationarity is why it can be evaluated on the unperturbed
 orbitals and occupations. It is an SOC expectation, not VASP's full
 \code{TOTEN}, so the two kinds of energy are never added together.
 
+\textbf{Why first order needs only the unperturbed state.} Scale the SOC by
+$\xi$ and write the energy as $E[\Psi,f;\xi]=E_0[\Psi,f]+\xi\langle H_{\rm
+SOC}\rangle_{\Psi,f}$, minimized over orbitals and occupations at each $\xi$.
+Then
+\[
+ \frac{dE}{d\xi}
+ =\langle H_{\rm SOC}\rangle_{\Psi,f}
+ +\underbrace{\frac{\delta E}{\delta(\Psi,f)}}_{=\,0\ \text{at the minimum}}
+ \cdot\frac{d(\Psi,f)}{d\xi}.
+\]
+The response of the orbitals and occupations to SOC multiplies a vanishing
+derivative, so it enters the energy only at $\xi^2$. The only first-order
+change is $\xi\langle H_{\rm SOC}\rangle$ on the SOC-free state. This is the
+magnetic force theorem. In practice: solve the spiral without SOC, which is
+cheap, and then ask how much SOC energy that state carries.
+
 \subsection{Why a spin spiral fits in the chemical cell}
 
 Without SOC, the electronic functional is invariant under a common spin
@@ -202,6 +305,32 @@ generalized Bloch construction avoids a supercell for every
 \code{QSPIRAL}~\cite{spiralwiki}. SOC breaks this freedom, so the spiral is
 prepared with \code{LSORBIT = F} and SOC is inserted afterward.
 
+\textbf{The symmetry behind it.} A spiral is not invariant under a lattice
+translation $\vct R$ alone, but it is invariant under the translation followed
+by a spin rotation back through the angle $\qh\cdot\vct R$ about the spiral
+axis. With the axis along $z$, that combined operation is
+\[
+ \mathcal T_{\vct R}\,\Psi(\vct r)
+ =e^{\ii(\qh\cdot\vct R)\sigma_z/2}\,\Psi(\vct r+\vct R).
+\]
+The SOC-free Hamiltonian contains spin only through
+$\vct B_{\rm xc}(\vct r)\cdot\vct\sigma$, and $\vct B_{\rm xc}$ rotates with
+the spiral, so $H^{(0)}$ commutes with every $\mathcal T_{\vct R}$. These
+operations commute with each other, so the eigenstates can be labelled by a
+wavevector $\kh$ with
+$\mathcal T_{\vct R}\Psi_{n\kh}=e^{\ii\kh\cdot\vct R}\Psi_{n\kh}$.
+Equation~\eqref{eq:gb} is exactly that statement: the relative phase
+$e^{\ii\qh\cdot\vct r}$ between the two spinor components is what rotates the
+moments from cell to cell.
+
+SOC and the spiral cannot coexist in this construction. The operator
+$\vct\sigma\cdot\vct L$ is invariant only when spin and orbital space rotate
+together. $\mathcal T_{\vct R}$ rotates spin alone, which turns
+$\vct\sigma\cdot\vct L$ into $(\mathcal R\vct\sigma)\cdot\vct L$, a different
+operator. With SOC the Hamiltonian no longer commutes with
+$\mathcal T_{\vct R}$, and the chemical cell is no longer enough. That is why
+SOC is treated as a perturbation.
+
 \subsection{Why the SCF stays unconstrained}\label{sec:unconstrained}
 
 Each sublattice phase may differ from the rigid value $\qh\cdot\vct\tau_a$ by
@@ -209,8 +338,16 @@ a small amount $\delta_a$. Let $\xi$ scale the SOC. Then
 \begin{equation}\label{eq:stationary}
  E(\xi,\vct\delta)=E_0(\vct\delta)+\xi\,T(\vct\delta)+O(\xi^2).
 \end{equation}
-Minimizing over $\vct\delta$ changes the energy only at $O(\xi^2)$, because
-$E_0$ is stationary at its own minimum $\vct\delta^*$. The complete first-order
+The SOC-free run, left unconstrained, finds the minimum $\vct\delta^*$ of
+$E_0$. With SOC the preferred phases move to
+$\vct\delta^*+\xi\vct\delta_1$, and
+\[
+ E_0(\vct\delta^*+\xi\vct\delta_1)
+ =E_0(\vct\delta^*)
+ +\xi\,\underbrace{E_0'(\vct\delta^*)}_{=\,0}\cdot\vct\delta_1+O(\xi^2).
+\]
+Minimizing over $\vct\delta$ therefore changes the energy only at $O(\xi^2)$,
+because $E_0$ is stationary at its own minimum $\vct\delta^*$. The complete first-order
 result is therefore $T(\vct\delta^*)$, evaluated on the \emph{relaxed} SOC-free
 state. A rigid state generally has the wrong $E_0$ at $O(q^2)$ and, since
 $\vct\delta^*\propto\qh$ when allowed, the wrong $T$ at $O(q)$.
@@ -306,7 +443,83 @@ all-electron-minus-pseudo on-site correction. Within the one-center expansion
 the smooth part inside a sphere cancels its pseudo subtraction. Neglecting SOC
 outside the spheres leaves the all-electron on-site matrix, which is VASP's
 approximation~\cite{lsorbit}. The validated \code{CSO} dump supplies $C$
-directly, so no radial integral is coded.
+directly, so no radial integral is coded. The rest of this subsection
+constructs these objects explicitly, following Bl\"ochl~\cite{blochl} and
+Steiner \emph{et al.}~\cite{steiner}.
+
+\textbf{Partial waves.} Index $i$ runs over the partial-wave channels of an
+atom, $i=(n,l,m)$, typically two radial functions per $l$. Each all-electron
+partial wave is a radial function times a real spherical harmonic, and it
+carries a spinor $\chi_s$:
+\[
+ \phi_i^{s}(\vct r)=R_i(r)\,Y_{l_im_i}(\hat{\vct r})\,\chi_s .
+\]
+$\tilde\phi_i$ is the smooth pseudo partial wave, equal to $\phi_i$ outside the
+sphere, and $\tilde p_i$ is the projector that picks out channel $i$,
+$\langle\tilde p_i|\tilde\phi_j\rangle=\delta_{ij}$.
+
+\textbf{The operator.} In the form VASP uses~\cite{steiner}, with $\vct L$ in
+units of $\hbar$,
+\[
+ \boxed{H_{\rm SOC}=g(r)\,\vct\sigma\cdot\vct L,\qquad
+ g(r)=\frac{\hbar^2}{(2m_ec)^2}\,\frac{K(r)}{r}\,\frac{dV}{dr},\qquad
+ K(r)=\Bigl(1-\frac{V(r)}{2m_ec^2}\Bigr)^{-2}.}
+\]
+$V$ is the spherical part of the all-electron effective potential inside the
+sphere, and $K$ is a relativistic correction to the SOC strength. The factor
+$dV/dr$ is large only near the nucleus, which is why SOC is an on-site effect.
+Heide writes the same operator atom by atom,
+$H_{\rm SOC}=\sum_\mu\xi^\mu(r^\mu)\,\vct\sigma\cdot\vct L^\mu$~\cite{heide}.
+In the atomic form $\xi\,\vct L\cdot\vct S$ with $\vct S=\tfrac12\vct\sigma$,
+the coupling is $\xi=2g$.
+
+\textbf{The PAW reduction.} VASP stores the smooth orbital $\tilde\Psi$. The
+true orbital is rebuilt by exchanging pseudo partial waves for all-electron
+ones inside each sphere:
+\[
+ |\Psi\rangle=|\tilde\Psi\rangle
+ +\sum_{\mu,i}\bigl(|\phi_i^\mu\rangle-|\tilde\phi_i^\mu\rangle\bigr)\,c_i^\mu,
+ \qquad c_i^\mu=\langle\tilde p_i^\mu|\tilde\Psi\rangle .
+\]
+The expectation value of a local operator $O$ then has three terms:
+\[
+ \langle\Psi|O|\Psi\rangle=
+ \underbrace{\langle\tilde\Psi|O|\tilde\Psi\rangle}_{\text{smooth}}
+ +\sum_\mu\sum_{ij}c_i^{\mu*}\Bigl[
+ \underbrace{\langle\phi_i^\mu|O|\phi_j^\mu\rangle}_{\text{all-electron}}
+ -\underbrace{\langle\tilde\phi_i^\mu|O|\tilde\phi_j^\mu\rangle}_{\text{pseudo}}
+ \Bigr]c_j^\mu .
+\]
+Two assumptions reduce this for SOC. First, SOC is neglected outside the
+spheres, so the smooth term is needed only inside them. Second, the pseudo
+partial waves are complete inside a sphere, so there
+$\tilde\Psi=\sum_i\tilde\phi_ic_i$ and the smooth term cancels the pseudo term
+exactly. Only the all-electron one-center term is left. With both spin
+components, for one orbital,
+\[
+ \boxed{\langle\Psi|H_{\rm SOC}|\Psi\rangle\simeq
+ \sum_\mu\sum_{ss'}\sum_{ij}
+ c^{\mu*}_{i,s}\,C^{\mu,ss'}_{ij}\,c^{\mu}_{j,s'},}
+\]
+and Eq.~\eqref{eq:firstorder} sums this over occupied orbitals with weights
+$w_{\kh}f^{(0)}_{n\kh}$. This is the on-site approximation of the whole method.
+The supercell check of Section~\ref{sec:checks} uses it on both sides, so it
+is not tested there.
+
+\textbf{The matrix elements.} The radial factor $g(r)$ is spherical and
+$\vct L$ acts only on the angles, so the on-site matrix factorizes:
+\begin{gather*}
+ C^{\mu,ss'}_{ij}
+ =G^\mu_{ij}\sum_{\alpha}(\sigma_\alpha)_{ss'}\,(L_\alpha)_{ij},\\
+ G^\mu_{ij}=\int_0^{r_c}R_i(r)\,g(r)\,R_j(r)\,r^2\,dr,\qquad
+ (L_\alpha)_{ij}=\langle Y_{l_im_i}|L_\alpha|Y_{l_jm_j}\rangle .
+\end{gather*}
+$(L_\alpha)_{ij}$ vanishes unless $l_i=l_j$, so SOC couples only channels of
+the same $l$, and s channels do not contribute. In real spherical harmonics
+$L_\alpha=-\ii(\vct r\times\nabla)_\alpha$ is Hermitian and purely imaginary,
+hence antisymmetric, and $G$ is real and symmetric. (VASP's stored radial
+integral carries its own normalization, Eq.~(8) of Ref.~\cite{steiner}; the
+\code{CSO} dump already contains it.)
 
 \subsection{Split the operator into three orbital matrices}
 
@@ -314,8 +527,11 @@ The SOC operator is linear in the Pauli matrices. On each atom,
 \begin{equation}\label{eq:split}
  C=\sum_{\alpha=x,y,z}\sigma_\alpha\otimes\Lambda_\alpha,
 \end{equation}
-where each $\Lambda_\alpha$ is an orbital matrix. For the atomic form,
-$\Lambda_\alpha=\xi L_\alpha$. Reading off the four spin blocks gives
+where each $\Lambda_\alpha$ is an orbital matrix: the orbital angular momentum
+about axis $\alpha$, weighted by the SOC strength. From the factorized form of
+the previous subsection, $\Lambda^\mu_{\alpha,ij}=G^\mu_{ij}(L_\alpha)_{ij}$,
+which is imaginary and antisymmetric. For the atomic form,
+$\Lambda_\alpha=gL_\alpha=\tfrac12\xi L_\alpha$, since $\xi\,\vct L\cdot\vct S=\sum_\alpha\sigma_\alpha\otimes\tfrac12\xi L_\alpha$. Reading off the four spin blocks gives
 \begin{equation}\label{eq:blocks}
  \begin{pmatrix}
  C_{\uparrow\uparrow}&C_{\uparrow\downarrow}\\
@@ -380,6 +596,15 @@ $\sigma_z\otimes(\nh\cdot\vct\Lambda)$ remains, which is linear in $\nh$.
 
 \subsection{The trace vector}
 
+From each spiral we want the first-order energy $\Delta E^{(1)}(\qh,\nh)$ for
+every rotation axis $\nh$. Per site it is $\nh^{T}\Dt\,\qh$, and the previous
+subsection showed that it is linear in $\nh$. So write
+\[
+ \Delta E^{(1)}(\qh,\nh)=\nh\cdot\vct T(\qh),
+ \qquad\text{and then}\qquad
+ \frac{\vct T(\qh)}{\Nm}=\Dt\,\qh+O(q^3),
+\]
+which is Eq.~\eqref{eq:y} before the pair difference is taken.
 One state therefore gives a whole vector, with no second SCF and no rotation of
 the moments:
 \begin{equation}\label{eq:trace}
@@ -468,6 +693,39 @@ Anisotropy runs & Self-consistent SOC runs at $q=0$, one per direction
 \bottomrule
 \end{tabularx}
 \end{center}
+The TEN-07 results (\code{evidence/2026-11-20-bfo-ten07}) were traced from a
+separate \code{dump_P} run per state on the 14 September 2026 build. The
+per-SCF route reproduces that route on the same states: energies equal to
+every printed digit and $T$ within $2.3\times10^{-10}$~eV
+(\code{evidence/2026-12-19-post-1}).
+
+\textbf{What is read from VASP and where it goes.} The same information,
+arranged by quantity:
+
+\Needspace{60mm}
+\begin{center}
+\small
+\begin{tabularx}{\textwidth}{@{}l>{\raggedright\arraybackslash}p{24mm}YYY@{}}
+\toprule From VASP & Run & What it is & First step & Final result\\\midrule
+\code{TOTEN} (free energy) & Every spiral SCF, no SOC & $E(\qh)$ per cell &
+$g(\qh)$, the even combination per site &
+Curvature $\kappa=\sh^{T}A\,\sh$, then $A$\\
+\code{COCC.dat} & Every spiral SCF & $\rho^{\mu,ss'}_{ij}$ in spin blocks &
+Keep $\uparrow\uparrow$ and $\downarrow\downarrow$; contract with
+$\Lambda_\alpha$ to get $T_\alpha$ &
+$y_\alpha(\qh)$, the odd combination, then $\vct v=2\Dt\,\sh$, then $\Dt$\\
+\code{CSO.dat} & Once per material: SOC on, no spiral &
+$C^{\mu,ss'}_{ij}$ in spin blocks & $\Lambda_\alpha$ &
+The operator half of the trace\\
+\code{M_int} & Every spiral SCF & Moment vector on each site &
+$\delta_a$ and the moment size & Checks only\\
+\bottomrule
+\end{tabularx}
+\end{center}
+Because the trace is kept per atom, the same data give the element-resolved
+$\Dt$. No spin Hamiltonian is formed at any point: $A$ and $\Dt$ come straight
+from energies.
+
 A dump stage is not a substitute for a converged parent SCF. \code{COCC} is
 contracted from the projections, not taken from VASP's mixed occupancies, and
 it must come from a SOC-free run. A common
@@ -505,6 +763,37 @@ independent of the chosen orientation. Equation~\eqref{eq:tensors} shows why
 this pivot works. A flat spiral cannot separate two bonds with the same
 displacement class, but it does not need to: the tensors are exactly the sums it
 can measure.
+
+Each bond enters $A$ at second order in its displacement and $\Dt$ at first
+order.
+
+\subsection*{Why tensors and not bond vectors}
+
+The original target was $\vct d_b$, the DM vector of each bond. It cannot be
+reached with flat spirals, and Eq.~\eqref{eq:modelgy} shows why. A bond enters
+the chirality signal only through its displacement and its sign,
+\[
+ y_\alpha(\qh)=\frac{2}{\Nm}\sum_b\varepsilon_b\,d_{b,\alpha}
+ \sin(\qh\cdot\vct r_b),
+\]
+so two bonds with the same $(\vct r_b,\varepsilon_b)$ give signals that no
+choice of $\qh$ can tell apart: only the sum of their $\vct d_b$ is measured.
+This always happens when $\Nm>1$, so it is not a sampling problem.
+
+A possible fix is a \emph{decorated} spiral. Give one sublattice a constant
+extra phase,
+$\qh\cdot\vct r_i\to\qh\cdot\vct r_i+\psi\,\delta_{a_i,\rm B}$, and compute
+three families: F0, the flat spiral with $\psi=0$; F1, $\psi\neq0$; and F2,
+which winds one sublattice at a time. On a spin model these separate the bonds
+completely. In DFT they did not work. A decorated state is not a stationary
+point of the SOC-free energy, so it has to be held by a constraint. Then the
+argument of Section~\ref{sec:unconstrained} fails, because $E_0'\neq0$ and the
+phase response enters at first order in SOC, and the constraint itself
+degraded the accuracy too much.
+
+The tensors of Eq.~\eqref{eq:tensors} avoid the problem instead of solving it.
+They sum over all bonds of each displacement class automatically, so the bonds
+never need to be resolved, and they need only the unconstrained family F0.
 
 \textbf{A normalization check.} Take a chain with one site per cell, spacing
 $a$, one bond per site, exchange $J$ and $\vct d=d\,\hat{\vct z}$. The only
@@ -706,12 +995,13 @@ singular value in both conditions. Use at least $\max(3,p_A)$ directions.
 
 \subsection{Magnitudes}
 
-Use three magnitudes per direction, so that one degree of freedom remains after
-fitting two terms. The stiffness signal grows as $t^2$ and the spiralization
+Use at least three magnitudes per direction, so that at least one degree of
+freedom remains after fitting two terms. The stiffness signal grows as $t^2$ and the spiralization
 signal as $t$, so the stiffness sets the lower bound on $t$. The series truncation
 sets the upper bound, roughly $t\,r_{\rm max}\lesssim1$ for the important
-interaction range. For BFO-scale values, a first choice is
-$t=0.03,\,0.06,\,0.09$ \AA$^{-1}$, to be confirmed by convergence tests.
+interaction range. A first choice for BFO was $t=0.03,\,0.06,\,0.09$
+\AA$^{-1}$; the production tree used five, $t=0.03,\,0.05,\,0.07,\,0.09,\,0.12$
+\AA$^{-1}$.
 
 \subsection{The \(k\) mesh and the exchange grid}
 
@@ -729,7 +1019,7 @@ all of them.
 
 \subsection{Slopes and curvatures along each direction}
 
-For each direction $\sh$, fit the three magnitudes separately for each axis:
+For each direction $\sh$, fit the magnitudes separately for each axis:
 \begin{equation}\label{eq:slopes}
  y_\alpha(t\sh)=v_\alpha t+c_\alpha t^3,\qquad
  g(t\sh)=\kappa\,t^2+b\,t^4.
@@ -811,12 +1101,18 @@ smallest singular value of at least $0.1$. This contains both rank conditions of
 Section~\ref{sec:qplan}. Separately, every direction used needs complete pairs
 at two or more distinct magnitudes, so that its slope and its nuisance separate.
 The whole design is not tested as one matrix, because with magnitudes in the
-ratio $1{:}2{:}3$ its $t$ and $t^3$ columns are so correlated that its smallest
-normalized singular value stays below about $0.17$ for any directions. The
+ratio $1{:}2{:}3$ each nuisance column is so correlated with its tensor column
+that the smallest normalized singular value stays below about $0.17$ for $A$
+($t^2$ with $t^4$) and $0.27$ for $\Dt$ ($t$ with $t^3$), for any directions. The
 noise in $E(0)$ is common to every $g$ and is not in $\hat\sigma_g$; the fit
 residual shows it. Neither parity $\sigma$ measures model error: data that the
 series in $t$ does not describe still give a small $\sigma$ and a small
 covariance, so the Fit check of Section~\ref{sec:checks} tests the residual itself.
+The gap is large in practice. On the BFO production tree the $g$ residuals
+scatter by about $0.0066$ meV rms, some 700 times the parity
+$\hat\sigma_g=9\times10^{-9}$ eV, because each $\pm q$ pair follows mirror SCF
+iterations and so shares its errors. The error bars printed by the fit are
+therefore too small, and $A$ is good to 1 to 2\%.
 
 \subsection{Element-resolved spiralization}
 
@@ -848,7 +1144,12 @@ $e^*=-D^2/4A$. Then $\qh^*\parallel\nh^*$, a Bloch helix.
 $\nh^*\perp\hat{\vct p}$, $\qh^*=(D/2A_\perp)\,\hat{\vct p}\times\nh^*$ and
 $\lambda=4\pi A_\perp/|D|$. This is a cycloid whose spin plane contains
 $\hat{\vct p}$. Every direction in the basal plane is degenerate at this order,
-so $\Dt$ does not select the propagation direction.
+so $\Dt$ does not select the propagation direction. For BFO in the POSCAR
+frame the polarization points along $-\hat{\vct z}$: Fe and Bi lie $0.24$ and
+$0.65$~\AA{} below the centroids of their oxygen cages. With $\Dt_{yx}>0$ the
+favoured axis is $\nh^*=\hat{\vct P}\times\hat{\vct q}$ (unit vectors):
+advancing along $\qh$, the staggered moment rotates from $+\hat{\vct P}$ toward
+$+\hat{\vct q}$. This has not been compared with the measured chirality.
 \item \textbf{Chain,} from Section~\ref{sec:model}: $q^*=-d/(Ja)$ and
 $e^*=-d^2/2J$. For $J=10$ meV, $d=1$ meV, $a=3$ \AA{} this gives
 $\lambda=18.85$ nm, against $18.91$ nm from the exact lattice minimum.
@@ -1019,11 +1320,16 @@ $4\times1\times1$ supercell at $q_{\rm frac}=(1/4,0,0)$ with rotation axis
 $+\hat{\vct x}$ gives $(E_+-E_-)/8=+1.2659$~meV per Fe from self-consistent SOC,
 and the pipeline pair gives $y_x=+1.266$~meV per Fe. That confirms the sign for
 one $q$ and one axis; SOC is on-site in both, so the on-site approximation is
-not tested. For the method,
+not tested. The other two axes then follow without a further run. In BFO the
+allowed form $\Dt=D[\hat{\vct z}]_\times$ ties $T_y$ to $T_x$: a reversed $y$
+axis would turn $\Dt$ symmetric, a forbidden part of order $|\Dt|$, against the
+measured $0.3\%$. With $x$ and $y$ fixed, $h<0$ fixes $z$, because $h$ changes
+sign with any one axis. For the method,
 compare with FLEUR first-order spiral results for BFO~\cite{xu} and
 FeGe~\cite{grytsiuk}, matching structure, functional and normalization. These are
-tests of the code, not of experiment: those calculations give about 80~nm against
-62~nm for BFO and about 140~nm against about 70~nm for FeGe.
+tests of the code, not of experiment: those calculations give about $80$~nm
+against $62$~nm for BFO (as quoted; see Section~\ref{sec:mca} for its length
+unit; their spirals used LDA without $U$) and about 140~nm against about 70~nm for FeGe.
 \end{description}
 
 The remaining physical assumptions are compact: one order parameter with one
@@ -1110,7 +1416,8 @@ For a uniaxial group, $\mathcal K=K_c(\hat{\vct c}\hat{\vct c}^T-\tfrac13I)$ wit
 so $K_c>0$ is easy-plane and $K_c<0$ is easy-axis. Papers differ: Xu's Table II
 has the same sign~\cite{xu}, while the spin-wave form
 $-K\sum_i(\vct S_i\cdot\hat{\vct c})^2$ of Jeong \emph{et al.} gives
-$K_c=-KS^2$~\cite{jeong}.
+$K_c=-KS^2$~\cite{jeong}. With $K=0.003$ meV and $S=5/2$ that is $-19$ $\mu$eV;
+$-29$ $\mu$eV, quoted in earlier revisions, needs $S(S+1)$ and $K=0.0033$ meV.
 
 \subsection{One route: self-consistent energies}\label{sec:mcaroute}
 
@@ -1168,10 +1475,30 @@ minus the minimum of the fitted $E(\hat{\vct m})$ on that circle. Then
 \end{equation}
 and the collinear state gives way to a spiral for $r>1$. For a plane that
 contains $\hat{\vct c}$, as in BFO, $K_s=|K_c|$. Rough per-Fe numbers show why
-this term decides the outcome there: the spiral gain $|e^*|$ is about 20
-(DFT) to 35 (experiment) $\mu$eV, against $K_c=+69$ $\mu$eV from the force
-theorem~\cite{xu} and $-29$ $\mu$eV from spin waves~\cite{jeong}. Those give
-$r\approx0.85$ and $r\approx1.7$. $K_c$ is the small remainder of two
+this term decides the outcome there. The production tree
+(LSDA$+U$, Fe $U=5.03$ eV) gives $|e^*|=8.9$ $\mu$eV per Fe, and scaling $\Dt$
+and $A$ to $U=4$ eV gives about $15.7$ (an estimate from one pair, not a fit).
+A spiral needs $K_s<\tfrac{\pi^2}{4}|e^*|$, that is $22$ and $39$ $\mu$eV. The
+published $|K_c|$ straddle those bounds: $69$ $\mu$eV from the force
+theorem~\cite{xu} gives $r\approx0.56$ and $0.75$, and $19$ to $29$ $\mu$eV from
+spin waves~\cite{jeong} gives $r\approx1.08$ to $0.87$ and $1.43$ to $1.16$.
+Two cross-checks use one source each, so they do not depend on its
+normalization. The spin-wave model ($J=4.38$, $J'=0.15$, $D_u=0.11$, $K=0.003$
+meV, $S=5/2$) gives $A=184$ meV\,\AA$^2$, $D=3.84$ meV\,\AA, $|e^*|=20$ $\mu$eV
+and $KS^2=19$ $\mu$eV per Fe, so $r\approx1.6$. Xu's fitted exchange and DM
+energies at their minimum give $|e^*|\approx20$ $\mu$eV against their
+$K=69$ $\mu$eV, so $r\approx0.84$. Xu's Table~II and figures are per Fe
+atom, so these energies compare directly. Their length unit is the open point.
+Their fit near R is $E=4\pi^2|J_{\rm eff}|q^2-4\sqrt2\,\pi Dq$ with $q$ in
+$2\pi/a$, which gives $q^*=0.0065$ and $|e^*|=19.9$~$\mu$eV. They convert with
+the rhombohedral $a=5.538$~\AA: $85$~nm, $A=361$~meV\,\AA$^2$, $D=5.36$
+meV\,\AA. With the pseudocubic $a/\sqrt2=3.916$~\AA, the nearest-neighbour
+distance their simple-cubic model assumes, the same fit gives $60$~nm, $A=181$
+and $D=3.79$, within $2\%$ of the spin-wave values. Their $J_{\rm eff}$
+($-11.8$~meV) is also within $8\%$ of the stiffness sum of their $J_1$ to $J_7$
+($-12.8$~meV), which were fitted on the pseudocubic zone path. This points to
+the pseudocubic reading and to about $60$~nm from their parameters. It is our
+inference, not confirmed by the authors. $K_c$ is the small remainder of two
 structural contributions near $\pm200$ $\mu$eV~\cite{xu}, so its sensitivity to
 structure and functional, not numerical noise, is the dominant uncertainty.
 
@@ -1249,5 +1576,19 @@ Executable hashes and full run archives were not supplied with these excerpts.
 Revision 2.4, \emph{From Heide's Force Theorem to the VASP Trace},
 26 September 2026, for the Patch B run separation, stored \code{COCC} convention,
 gate definitions and lab-frame moment contract, which this revision keeps.
+
+\bibitem{blochl}
+P. E. Bl\"ochl,
+\emph{Projector augmented-wave method},
+Phys. Rev. B \textbf{50}, 17953 (1994).
+\href{https://doi.org/10.1103/PhysRevB.50.17953}{DOI}.
+
+\bibitem{steiner}
+S. Steiner, S. Khmelevskyi, M. Marsman and G. Kresse,
+\emph{Calculation of the magnetic anisotropy with projected-augmented-wave
+methodology and the case study of disordered Fe$_{1-x}$Co$_x$ alloys},
+Phys. Rev. B \textbf{93}, 224425 (2016).
+\href{https://doi.org/10.1103/PhysRevB.93.224425}{DOI}.
+Sections II and Eqs.~(1)--(9): the SOC operator and its one-center PAW form in VASP.
 \end{thebibliography}
 \end{document}
