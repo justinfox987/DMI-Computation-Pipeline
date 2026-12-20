@@ -1,6 +1,6 @@
 # Agent notes for the math document
 
-**Revision 3.2, 11 November 2026; amended 24 November 2026 (D-020, D-030).** The mathematics lives in one file,
+**Revision 3.3, 19 December 2026.** The mathematics lives in one file,
 `heide_math_v3.tex`. Read the TeX for any physics or pipeline work. This file no
 longer copies it (D-025); it holds only the module map and the rules below.
 Section and equation numbers are those of the TeX.
