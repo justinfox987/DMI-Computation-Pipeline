@@ -88,7 +88,7 @@ The sign was untested until TEN-07b confirmed it on BFO (D-020, amended 2026-11-
 | FIT-1 | Fit check on every tensor solve (D-026); TEN-06 evidence record | Done, [spec](plans/fit-1-model-check.md) approved 2026-11-17; merged in PR #24, `138c3c0` | Claude / `fit-1-model-check` | 15 tests; the real fe-k12 energies fail `Fit A` at d1_t1 (+0.258 meV against 0.064 meV) and `fit` exits 1; spin models pass; 3 mutations caught ([log](docs/sessions/2026-11-17_1855Z-agent-fit-1-model-check.md)) |
 | POST-1 | Each spiral SCF writes its own `COCC.dat` (`LDUMPCOCC_POST`); `dmi dumps` writes `dump_C` only; `LDUMPONLY` removed; the patch stops on `NCORE > 1`, `ISYM` other than -1 and SOC-contaminated dumps (D-030) | **Validated 2026-12-19** on the Nov 24 2026 build ([evidence](evidence/2026-12-19-post-1/README.md)): A0 (without `.objects`), A1 to A5 pass on a 9x9x9 BFO pair; A6 and A7 not run. Code done 2026-11-24, [spec](plans/post-1.md) | Claude / `post-1` (code, record); the user (build, runs) | 15 tests; four mutations caught; both patch validators exit 0 ([log](docs/sessions/2026-11-24_1740Z-agent-post-1.md)). **Gate:** A2 (new dump equals an old-style `dump_P` to 1e-6) and A3 to A7 on the new build |
 | MATH-1 | Math document Revision 3.3: the reviewed base text, Xu's length unit, at least three magnitudes, the BFO handedness, the per-SCF COCC route validated | Done, merged in PR #32, `36a81fd`; the Section 14 results table was left out at the user's request | Claude / `math-1` | Compiled; no main label changes number ([log](docs/sessions/2026-12-20_0133Z-agent-math-1.md)) |
-| ANI-1 | Anisotropy module: `dmi aniso`, `dmi aniso-fit`, `dmi fit --anisotropy` (D-024 amended) | Code done 2026-12-20, awaiting review; [spec](plans/anisotropy-1.md) approved 2026-12-19. **No VASP run yet** | Claude / `ani-1` (code); the user (runs) | 16 tests, synthetic files only; three mutations caught; `prepare` output byte-identical ([log](docs/sessions/2026-12-20_0207Z-agent-ani-1.md)). **Gate:** A1 to A4 on a first real BFO tree |
+| ANI-1 | Anisotropy module: `dmi aniso`, `dmi aniso-fit`, `dmi fit --anisotropy` (D-024 amended) | Code done 2026-12-20, awaiting review; [spec](plans/anisotropy-1.md) approved 2026-12-19. **No VASP run yet** | Claude / `ani-1` (code); the user (runs) | 16 tests, synthetic files only; three mutations caught; `prepare` output byte-identical ([log](docs/sessions/2026-12-20_0207Z-agent-ani-1.md)). A4 uses leave-one-out residuals (commit `aa817e6`). **Gate:** A1 to A4 on a first real BFO tree |
 | TEN-10 | Literature check and paper draft | Pending | Unassigned | Draft with reproducible data |
 
 Gate 3 decides the pivot. If parity fails there, use the positive control to
@@ -135,9 +135,6 @@ operations kept, `p_D 0  p_A 1  n_twist 0`, one MAGMOM override line, directions
 - ANI-1, for the first real tree: whether OSZICAR prints `M_int` with
   `LSORBIT = T` at `LAMBDA = 0`; whether the moments stay within 2 degrees; the
   residual against the span; whether all runs share one electronic branch.
-- ANI-1: A4 is weak for the polar-axis run `m1` of a uniaxial magnet. Only 29% of
-  an error in that one energy shows in the largest residual, so A4 can pass an
-  error of 26 to 50% of the span there, against about 12% on an oblique run.
 - ANI-1: the fixed directions do not determine `K` for a monoclinic cell with its
   unique axis along z, or an orthorhombic cell with its axes 45 degrees from x
   and y. `dmi aniso` stops there. No current material needs it.
