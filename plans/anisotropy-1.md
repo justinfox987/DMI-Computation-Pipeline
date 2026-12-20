@@ -90,7 +90,9 @@ unfinished run, one that missed `EDIFF`, and a nonzero penalty.
 | A1 Converged | `read_static` accepts the run | Unfinished runs |
 | A2 Direction held | $\sum_a\varepsilon_a\vec M_a$ within 2° of $\hat m$ | Moments that rotated away |
 | A3 Pattern held | Every $\varepsilon_a\vec M_a\cdot\hat m>0$, and each $\lvert\vec M_a\rvert$ within 2% across runs | Flipped sites, another electronic branch |
-| A4 Fit | Every residual below 10% of the span; warning above 5% | Noise, branch differences, terms beyond second order |
+| A4 Fit | Every leave-one-out residual $r_i/(1-h_i)$ below 10% of the span; warning above 5% | Noise, branch differences, terms beyond second order |
+
+A4 uses $r_i/(1-h_i)$, with $h_i$ the diagonal of $XX^{+}$, because a run with high leverage, such as the polar-axis run of a uniaxial magnet ($h=5/7$), pulls the fit toward its own error and leaves little of it in $r_i$.
 
 The fit is one ordinary least-squares solve of $E_i/N_{\rm m}$ on the design
 above. The span is the largest minus the smallest eigenvalue of $\mathcal K$.

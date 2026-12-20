@@ -192,7 +192,8 @@ def rot_z(degrees):
     return np.array([(np.cos(turn), -np.sin(turn), 0), (np.sin(turn), np.cos(turn), 0), (0, 0, 1)])
 
 
-def finish(run, energy=-12.25, rotate_deg=37.0, reversed_site=False, twist_deg=0.0, scale=1.0, mz=0.0, mag=None):
+def finish(run, energy=-12.25, rotate_deg=37.0, reversed_site=False, twist_deg=0.0, scale=1.0, mz=0.0, mag=None,
+           second_scale=1.0):
     """A finished static run: two OSZICAR sphere tables, the last one final, and two TOTEN lines.
 
     The F= line carries mag= as VASP prints it; by default 1.1 times the summed M_int,
@@ -202,7 +203,7 @@ def finish(run, energy=-12.25, rotate_deg=37.0, reversed_site=False, twist_deg=0
     moments = np.zeros((len(poscar(run / "POSCAR")[1]), 3))
     moments[config["sites"]] = 3.9 * scale * np.asarray(config["targets"]) @ rot_z(rotate_deg).T
     second = config["sites"][1]
-    moments[second] = moments[second] @ rot_z(twist_deg).T * (-1 if reversed_site else 1)
+    moments[second] = moments[second] @ rot_z(twist_deg).T * (-1 if reversed_site else 1) * second_scale
     moments[config["sites"], 2] += mz
     def table(m):
         return "ion MW_int M_int\n" + "".join(

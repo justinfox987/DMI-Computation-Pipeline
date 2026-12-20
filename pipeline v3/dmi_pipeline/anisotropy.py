@@ -24,7 +24,7 @@ REMOVED = ("LSPIRAL", "QSPIRAL", "LZEROZ", "ENINI", "LDUMPCOCC_POST")
 # First values of the Section 13 thresholds.
 TILT_DEG = 2.0         # A2: staggered moment from m
 MOMENT_SPREAD = 0.02   # A3: |M_a| from its median over the runs
-RESIDUAL = 0.10        # A4: |residual| / span
+RESIDUAL = 0.10        # A4: |leave-one-out residual| / span
 RESIDUAL_WARN = 0.05
 
 
@@ -112,7 +112,8 @@ def fit(out):
         raise ValueError("; ".join(failures))
     energy = np.array([runs[name]["E_meV"] for name in names])
     # The mean only shifts the trace part; without it, roundoff of the total energy enters K.
-    solve = tensor_fit(design(m, basis), energy - energy.mean(), 1.0, basis, names)
+    x = design(m, basis)
+    solve = tensor_fit(x, energy - energy.mean(), 1.0, basis, names)
     dof = len(names) - len(basis)
     variance = float(solve["residual"] @ solve["residual"]) / dof if dof else None
     traceless = np.eye(9) - np.outer(np.eye(3), np.eye(3)) / 3
@@ -124,15 +125,21 @@ def fit(out):
     values, axes = np.linalg.eigh(k)
     projectors = np.einsum("il,jl->lij", axes, axes)
     span, span_sigma = float(values[2] - values[0]), sigma(projectors[2] - projectors[0])
-    worst = int(np.argmax(np.abs(solve["residual"])))
-    ratio = float(abs(solve["residual"][worst]) / span) if dof and span > 0 else None
+    # A4 uses r_i / (1 - h_i), the miss of run i by the fit to the other runs. At h_i = 1 the
+    # others do not predict run i, so A4 is not evaluated.
+    leverage = np.diag(x @ solve["solver"])
+    checkable = bool(np.all(1 - leverage > 1e-9))
+    left_out = solve["residual"] / (1 - leverage) if checkable else np.zeros(len(names))
+    worst = int(np.argmax(np.abs(left_out)))
+    ratio = float(abs(left_out[worst]) / span) if checkable and span > 0 else None
     a4 = {"passed": ratio is not None and ratio < RESIDUAL, "value": ratio, "threshold": RESIDUAL,
           "warning": ratio is not None and RESIDUAL_WARN < ratio < RESIDUAL, "run": names[worst]}
     if not a4["passed"]:
-        failures.append("A4 not evaluated: no residual degrees of freedom or no span" if ratio is None else
-                        f"A4 {names[worst]} residual {ratio:.1%} of the span, bound {RESIDUAL:.0%}")
-    for name, residual in zip(names, solve["residual"]):
-        runs[name]["residual_meV"] = float(residual)
+        failures.append("A4 not evaluated: a run the others do not predict, or no span" if ratio is None else
+                        f"A4 {names[worst]} leave-one-out residual {ratio:.1%} of the span, bound {RESIDUAL:.0%}")
+    for i, name in enumerate(names):
+        runs[name].update(residual_meV=float(solve["residual"][i]), leverage=float(leverage[i]),
+                          leave_one_out_meV=float(left_out[i]) if checkable else None)
     report = {"units": "meV per magnetic site", "N_m": tree["n_m"], "rank": rank, "runs": runs,
               "K": {"value": k.tolist(), "eigenvalues": values.tolist(), "axes": axes.T.tolist(),
                     "sigma": None if variance is None else
@@ -178,5 +185,5 @@ def _lines(report):
         lines.append("A4  FAIL: not evaluated")
     else:
         state = "FAIL" if not a4["passed"] else f"pass, WARNING above {RESIDUAL_WARN:.0%}" if a4["warning"] else "pass"
-        lines.append(f"A4  {state}: worst residual {a4['value']:.1%} of the span ({a4['run']}), bound {RESIDUAL:.0%}")
+        lines.append(f"A4  {state}: worst leave-one-out residual {a4['value']:.1%} of the span ({a4['run']}), bound {RESIDUAL:.0%}")
     return lines

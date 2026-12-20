@@ -1486,10 +1486,14 @@ $\mathcal K$.
 A1 & The run finished and reached \code{EDIFF}, with no penalty energy.\\
 A2 & $\sum_a\varepsilon_a\vct M_a$ lies within $2^\circ$ of $\hat{\vct m}$.\\
 A3 & No site is reversed, and each $|\vct M_a|$ is within $2\%$ of its median over the runs.\\
-A4 & Every residual is below $10\%$ of the span, with a warning above $5\%$.\\
+A4 & Every leave-one-out residual $r_i/(1-h_i)$ is below $10\%$ of the span, with a warning above $5\%$.\\
 \bottomrule
 \end{tabularx}
 \end{center}
+
+A4 uses $r_i/(1-h_i)$, with $h_i$ the diagonal of $XX^+$, because a run with high
+leverage, such as the polar-axis run of a uniaxial magnet ($h=5/7$), pulls the fit
+toward its own error and leaves little of it in $r_i$.
 
 A run that fails A1 to A3 is dropped, and the result is then marked failed. A3
 and A4 detect runs that landed on different electronic branches; they do not

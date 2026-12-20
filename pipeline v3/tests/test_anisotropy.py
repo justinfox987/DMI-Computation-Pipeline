@@ -44,16 +44,20 @@ def test_anisotropy_tree(tmp_path, capsys):
     assert report["span"]["value"] == pytest.approx(abs(K_C)) and not report["checks"]["A4"]["warning"]
 
     # One fault per check fails that check only. A dropped run leaves a fit, marked failed.
-    for fault, name, check in (({"rotate_deg": 5}, "m2", "A2"), ({"reversed_site": True}, "m3", "A3")):
+    for fault, name, check in (({"rotate_deg": 5}, "m2", "A2"), ({"reversed_site": True}, "m3", "A3"),
+                               ({"second_scale": 1.05}, "m5", "A3")):
         finish(out / name, energy=energies[name], **{"rotate_deg": 0, **fault})
         report = refit(1)
         assert [key for key, c in report["checks"].items() if not c["passed"]] == [check]
         assert report["failures"][0].startswith(f"{name} {check}") and np.allclose(report["K"]["value"], K, atol=1e-8)
         finish(out / name, energy=energies[name], rotate_deg=0)
-    for shift, code in ((0.20, 1), (0.07, 0)):                                # of the span, on the oblique m4
-        finish(out / "m4", energy=energies["m4"] + 2e-3 * shift * abs(K_C), rotate_deg=0)
-        a4 = refit(code)["checks"]["A4"]
-        assert a4["run"] == "m4" and a4["passed"] is (code == 0) and a4["warning"] is (code == 0)
+    # Of the span, on the polar-axis m1: its leverage 5/7 hides most of a fault from the plain residual.
+    for shift, code in ((0.20, 1), (0.07, 0)):
+        finish(out / "m1", energy=energies["m1"] + 2e-3 * shift * abs(K_C), rotate_deg=0)
+        report = refit(code)
+        a4 = report["checks"]["A4"]
+        assert report["runs"]["m1"]["leverage"] == pytest.approx(5 / 7)
+        assert a4["run"] == "m1" and a4["passed"] is (code == 0) and a4["warning"] is (code == 0)
 
     # A roundoff column is an unsampled coefficient: monoclinic about z allows K_xy, which the first
     # seven directions never sample, and rotations built from a lattice leave 1e-17 there, not 0.
