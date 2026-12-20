@@ -1,6 +1,6 @@
 # Current project status
 
-**Last reconciled:** 2026-12-16 UTC, on branch `post-1` after merging `main` at `3ef59c3` ([log](docs/sessions/2026-12-16_1724Z-agent-post-1-consistency.md)). POST-1 entries: [log](docs/sessions/2026-11-24_1740Z-agent-post-1.md).
+**Last reconciled:** 2026-12-20 UTC, on branch `post-1`, at POST-1-EV ([log](docs/sessions/2026-12-20_0018Z-agent-post-1-ev.md)). Earlier: [consistency log](docs/sessions/2026-12-16_1724Z-agent-post-1-consistency.md), [POST-1 log](docs/sessions/2026-11-24_1740Z-agent-post-1.md).
 
 **Project state:** pivoting from bond-resolved DMI vectors to the spiralization
 tensor, stiffness tensor and exchange classes ([D-007](docs/DECISIONS.md)). The
@@ -33,8 +33,8 @@ each task gets its own branch from `main`, and the user merges each pull request
 `feat/spiral-tensors` is retired once this handoff merges.
 
 **Handoff owner / scope:** Claude / `post-1`: each SCF writes its own COCC
-(D-030), pipeline and docs; code done, awaiting review, the new build and the
-acceptance runs. REC-1 and SIGN-1 are merged (PRs #29 and #30).
+(D-030), pipeline, docs and the acceptance record; validated 2026-12-19,
+awaiting review. REC-1 and SIGN-1 are merged (PRs #29 and #30).
 One writer per branch.
 
 ## Established
@@ -58,6 +58,7 @@ One writer per branch.
 | BFO D and A under LDA+U (diagnostic) | Two directions, 7x7x7: `dmi fit` exits 0; C0, N0, P0, E0 pass; Fit A pass (0.00513 of 0.01315 meV), A 141.02, 141.02, 155.04 meV Å²; Fit D pass (2.2e-4 of 3.85e-3 meV), D_yx = -D_xy = 2.3446 ± 0.0010 meV Å; cycloid, pitch 75.58 nm ([evidence](evidence/2026-11-18-bfo-lda-diagnostic/README.md)) | User-reported output; JSON reports not yet in the record. Diagnostic setup (PBE POTCARs with LDA, U and structure from PBE+U). Not established: the sign of D, Forbidden, mesh convergence |
 | BFO D and A with LSDA+U (TEN-07, Gate 3) | Stage A, 8x8x8, three directions, t = 0.03 to 0.12: C0, N0, 15 P0, 15 E0, Forbidden (0.0032), Fit A, Fit D, Fit D_free pass; D_yx = 2.1623 meV Å; A 131.19, 131.19, 151.41 meV Å²; pitch 76.24 nm. Stage B (9x9x9): \|y\| -0.015%, g -1.85%. Stage C (Fe U 4.00): \|y\| +44.8%, g +18.9% ([evidence](evidence/2026-11-20-bfo-ten07/README.md)) | JSON reports in the record. U not final (D-029). Fit A residual scatter about 700x the parity sigma_g, so A is good to 1 to 2%. Sign of D confirmed by TEN-07b |
 | Single-solve fit and parity noise (D-023) | Reproduces `D_free`, `D`, `F`, `A` to 1e-12 on the FeGe and BFO spin models; parity sigma 1.32e-6 against a true 1.41e-6 ([log](docs/sessions/2026-11-11_1600Z-agent-simplify-decisions.md)) | Prototype in a scratch copy, not repository code |
+| Each SCF's own COCC reproduces the `dump_P` route (POST-1, D-030) | Nov 24 2026 GPU build, BFO 9x9x9 pair: SCF COCC against `dump_P` 6.5e-10, T 1.5e-10 eV (A2, `d2_t3_plus`); `dmi fit` C0, N0, P0, E0 pass (A3); energies equal Stage B and T within 2.3e-10 eV (A4); M1 1.8e-15 (A5) ([evidence](evidence/2026-12-19-post-1/README.md)) | Files: `fit.log`, `traces.json`, `collected.json`, INCARs, hashes. A2 and A5 are user-pasted numbers. One pair, one mesh, one material; A2 on one state; A6, A7 not run |
 
 The bcc Fe pilot (fe-k12) is the first VASP test of Revision 3.2: finite-q
 traces and P0 with Patch B on a centrosymmetric metal, where T should vanish.
@@ -86,7 +87,7 @@ The sign was untested until TEN-07b confirmed it on BFO (D-020, amended 2026-11-
 | PACK-1 | `--slots` on `prepare` and `dumps`: `pack.sh` and `pack_dumps.sh` keep several runs going in one batch job | Done, [spec](plans/pack-1.md) design approved 2026-11-20; merged in PR #28, `66e35e1` | Claude / `pack-1` | 15 tests; `pack.sh` executed on a small tree (never more than 2 slots, finished run skipped, failure does not stop the others, each unfinished run once); mutations of the slot limit and the skip caught ([log](docs/sessions/2026-11-20_2122Z-agent-pack-1.md)). Concurrent GPU steps with `--exact` untested on Perlmutter |
 | FIX-2 | `trace_run` no longer compares NELECT, which the real Patch B `CSO.dat` does not print; `write_cso` fixtures match the real header | Done; found by the Fe pilot 2026-11-17; merged in PR #23, `2ceb27f` | Claude / `fix-2-cso-nelect` | 15 tests; the command-chain and Fe pilot tests run `dmi fit` on a CSO with no NELECT line and failed with the field `TypeError` before the fix ([log](docs/sessions/2026-11-17_1827Z-agent-fix-2-cso-nelect.md)) |
 | FIT-1 | Fit check on every tensor solve (D-026); TEN-06 evidence record | Done, [spec](plans/fit-1-model-check.md) approved 2026-11-17; merged in PR #24, `138c3c0` | Claude / `fit-1-model-check` | 15 tests; the real fe-k12 energies fail `Fit A` at d1_t1 (+0.258 meV against 0.064 meV) and `fit` exits 1; spin models pass; 3 mutations caught ([log](docs/sessions/2026-11-17_1855Z-agent-fit-1-model-check.md)) |
-| POST-1 | Each spiral SCF writes its own `COCC.dat` (`LDUMPCOCC_POST`); `dmi dumps` writes `dump_C` only; `LDUMPONLY` removed; the patch stops on `NCORE > 1`, `ISYM` other than -1 and SOC-contaminated dumps (D-030) | Code done 2026-11-24, [spec](plans/post-1.md) approved the same day. **Not built and not run:** the Fortran is uncompiled, Step 0 (hash comparison with the Perlmutter tree) and acceptance A0 to A7 are pending | Claude / `post-1` (code); the user (build, runs) | 15 tests; four mutations caught; both patch validators exit 0 ([log](docs/sessions/2026-11-24_1740Z-agent-post-1.md)). **Gate:** A2 (new dump equals an old-style `dump_P` to 1e-6) and A3 to A7 on the new build |
+| POST-1 | Each spiral SCF writes its own `COCC.dat` (`LDUMPCOCC_POST`); `dmi dumps` writes `dump_C` only; `LDUMPONLY` removed; the patch stops on `NCORE > 1`, `ISYM` other than -1 and SOC-contaminated dumps (D-030) | **Validated 2026-12-19** on the Nov 24 2026 build ([evidence](evidence/2026-12-19-post-1/README.md)): A0 (without `.objects`), A1 to A5 pass on a 9x9x9 BFO pair; A6 and A7 not run. Code done 2026-11-24, [spec](plans/post-1.md) | Claude / `post-1` (code, record); the user (build, runs) | 15 tests; four mutations caught; both patch validators exit 0 ([log](docs/sessions/2026-11-24_1740Z-agent-post-1.md)). **Gate:** A2 (new dump equals an old-style `dump_P` to 1e-6) and A3 to A7 on the new build |
 | ANI-1 | Anisotropy module (D-024) | Deferred until the spiralization tensor works; [spec](plans/anisotropy-1.md) approved | Unassigned | Known surface recovered; A1 to A5 on a first real tree |
 | TEN-10 | Literature check and paper draft | Pending | Unassigned | Draft with reproducible data |
 
@@ -98,13 +99,11 @@ separate a code fault from physics before spending more runs.
 1. The user: re-converged U and J (LDA linear response); then a full
    production tree with them, with EDIFF tightened.
 2. Try `pack.sh` on Perlmutter (PACK-1, merged in PR #28).
-3. POST-1, the user: compare the SHA-256 of the six patch files in the
-   Perlmutter tree with the pre-edit values in the
-   [POST-1 log](docs/sessions/2026-11-24_1740Z-agent-post-1.md) (Step 0); copy
-   the edited files, build, and run the acceptance set of
-   [`plans/post-1.md`](plans/post-1.md). Until A2 to A7 pass, trees made with
-   `post-1` need the new build, and the Sep 14 binary stays in the job scripts
-   for trees made from `main`.
+
+The production binary is the Nov 24 2026 build
+(`vasp.6.4.2 20Jul23 (build Nov 24 2026 11:59:56)`, POST-1). Trees made before
+POST-1, with `dump_P/COCC.dat`, are read with a pre-merge checkout (`main` at
+`3ef59c3` or earlier); `fit` on `post-1` refuses them.
 
 Also outstanding, for the records:
 
@@ -150,13 +149,9 @@ operations kept, `p_D 0  p_A 1  n_twist 0`, one MAGMOM override line, directions
   Stage A) is to be tightened.
 - Whether D under PBE is affected by the D-027 artifact (even in q). Not needed
   for production under D-028; D under LDA+U is clean.
-- POST-1: whether the host occupations are current at the post-loop hook on the
-  GPU build (acceptance A2 decides), and whether the local patch tree matches
-  the Perlmutter tree that built the Sep 14 binary (Step 0).
-- Every recorded trace (TEN-06, TEN-07 Gate 3, the TEN-07b sign confirmation)
-  was read from `dump_P/COCC.dat` (`PRE_LOOP`) on the Sep 14 build. `fit` on
-  `post-1` refuses those trees, so they cannot be replayed on this branch, and
-  the results carry over to the `POST_LOOP` route only through acceptance A2.
+- POST-1: A6 (reader refusals) and A7 (flags off) were not run, A2 covers one
+  state, and A0 lacks the SHA-256 of `src/.objects`
+  ([evidence](evidence/2026-12-19-post-1/README.md)).
 - TEN-07b: the record does not state that the supercell's "plus" sense is the
   same rotation sense as the pipeline's `+q` run, and the verdict's sign rests
   on that correspondence. The evidence README also writes the small-q check as

@@ -1,0 +1,2 @@
+ vasp.6.4.2 20Jul23 (build Nov 24 2026 11:59:56) complex                         
+ executed on    LinuxNV_CrayMPICH date 2026.12.19  11:48:29

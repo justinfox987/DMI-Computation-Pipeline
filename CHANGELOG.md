@@ -5,6 +5,8 @@ commit reference when available. Do not use this as a command transcript.
 
 ## Unreleased
 
+- POST-1-EV: the POST-1 acceptance runs are recorded and D-030 is validated (2026-12-19). New `evidence/2026-12-19-post-1/` (build banner, SHA-256 of six patch files, mesh, pipeline commit `c3582be`, `fit.log`, `traces.json`, `collected.json`, five INCARs; README with A0 to A7 and their sources). On the Nov 24 2026 GPU build, BFO at 9x9x9: A2 the SCF's own COCC equals an old-style `dump_P` to 6.5e-10 and T to 1.5e-10 eV (one state); A3 `dmi fit` passes C0, N0, P0, E0; A4 energies equal Stage B and T agrees to 2.3e-10 eV; A5 M1 1.8e-15. A6 and A7 not run; `.objects` hash not supplied. D-030 status and evidence, `plans/post-1.md` "As run" note, `heide_math_v3.md` one sentence, STATUS (POST-1 validated, the Nov 24 build is the production binary, pre-POST-1 trees need a pre-merge checkout). Docs and evidence only; no VASP or cluster jobs by the agent. See the [session log](docs/sessions/2026-12-20_0018Z-agent-post-1-ev.md).
+
 - Consistency pass after merging SIGN-1 into `post-1`: STATUS integration commit, handoff and two unresolved items (recorded traces used the `dump_P` route, which `post-1` refuses; TEN-07b does not record the plus/`+q` sense correspondence); `heide_math_v3.md` header and its stale "no VASP calculation" sentence; D-011 and D-021 point to D-030. Docs only. See the [session log](docs/sessions/2026-12-16_1724Z-agent-post-1-consistency.md).
 
 - POST-1 (D-030): each spiral SCF writes its own `COCC.dat`, so a tree no longer needs one `dump_P` job per state.

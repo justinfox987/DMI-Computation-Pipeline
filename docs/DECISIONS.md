@@ -498,7 +498,9 @@ Stage C.
 
 **Status:** decided 2026-11-24 (POST-1), on the user's instruction to implement
 [`plans/post-1.md`](../plans/post-1.md). The patch and the pipeline are changed;
-the new build is not yet compiled and the acceptance runs A0 to A7 are pending.
+**validated on 2026-12-19** by the acceptance runs on the Nov 24 2026 build
+([`evidence/2026-12-19-post-1/README.md`](../evidence/2026-12-19-post-1/README.md)): A0 (without `.objects`), A1, A2, A3,
+A4 and A5 pass on a 9x9x9 BFO pair; A6 and A7 were not run.
 Amends D-011 and D-021; reverses the "not now" on item 2.11 of
 `plans/simplify-1.md`.  
 - Patch B gains `LDUMPCOCC_POST`. With it, the SOC-free SCF writes `COCC.dat`
@@ -522,8 +524,10 @@ against about 400 s per SCF, 28% of the tree, to reread a state the SCF already
 held. The dump from memory also avoids the single-precision WAVECAR.
 `LDUMPONLY` had one use, a cheap `dump_P`, and two faults (it rewrote CHGCAR,
 and it always failed with `LDUMPCSO`).
-**Not established:** that the host occupations are current at the hook on the
-GPU build. Acceptance check A2 compares the new dump with an old-style `dump_P`
-on three runs and decides it. Until A2 to A7 pass, the Sep 14 binary and the
-`dump_P` route remain the validated ones.
+**Evidence (2026-12-19):** on the GPU build the SCF's own COCC equals an
+old-style `dump_P` to 6.5e-10, and T to 1.5e-10 eV (A2, one state), so the
+host occupations are current at the hook. The q0 and pair energies equal the
+Stage B record and T agrees to 2.3e-10 eV (A4). Not run: A6 (reader refusals)
+and A7 (flags off); the `NCORE` guard cannot fire on the GPU build. Trees made
+before POST-1 (with `dump_P/COCC.dat`) are read with a pre-merge checkout.
 **Authority:** [`plans/post-1.md`](../plans/post-1.md).

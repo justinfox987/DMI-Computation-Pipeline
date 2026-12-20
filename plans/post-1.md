@@ -260,6 +260,13 @@ covered by A1 only, unless the CPU build is rebuilt: there, `NCORE = 2` with
 `traces.json`, the `compare_cocc.py` output, the M1 output, the build line and
 the new SHA-256 of the six files.
 
+**As run (2026-12-19,
+[evidence](../evidence/2026-12-19-post-1/README.md)).** The tree was 9x9x9, not 8x8x8, so A4
+compared with the TEN-07 Stage B record instead of Stage A. A2 ran on one state
+(`d2_t3_plus`), not three. M1 (A5) ran on a `dump_P` of `d2_t3_plus` instead of
+q0. A0 covered five of the six files (`.objects` not supplied) and recorded
+`us.F`. A6 and A7 were not run.
+
 ## Not in this spec
 
 - A build stamp in the dump headers.
