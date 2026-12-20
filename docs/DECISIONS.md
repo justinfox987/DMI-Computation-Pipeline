@@ -136,7 +136,8 @@ underdetermined: BFO's three rhombohedral axes give rank 1 of 2.
 
 ## D-011 — Use density-matrix dumps in production
 
-**Status:** accepted 2026-11-02; pending a first real dump.  
+**Status:** accepted 2026-11-02; amended by D-021 and D-030 (no `dump_P` per
+state; each SCF writes its own COCC).  
 Production `dump_P` writes COCC only. The first state of each material also writes
 CPROJ and FERWE so that M1 can compare them.
 
@@ -294,7 +295,8 @@ item 1.1.
 ## D-021 — Recompute from the VASP files; M1 once per build; no T3 runs
 
 **Status:** accepted 2026-11-11; code change pending (SIM-1). Amends D-009,
-D-011 and D-013.  
+D-011 and D-013. Its one guard (`COCC.dat` newer than OUTCAR) and the
+per-state `dump_P` are removed by D-030.  
 - Every command reads OUTCAR, OSZICAR, COCC and CSO again. `collected.json` and
   `traces.json` are reports and are never inputs. The hash, `parent.json`,
   `provenance.json`, `config.json` and OUTCAR-echo guards go. One guard stays:
@@ -491,3 +493,41 @@ as the gap to experiment, so the U must be fixed by its own method before
 comparing with experiment.
 **Authority:** [`evidence/2026-11-20-bfo-ten07/README.md`](../evidence/2026-11-20-bfo-ten07/README.md),
 Stage C.
+
+## D-030 — Each spiral SCF writes its own COCC; no `dump_P` per state
+
+**Status:** decided 2026-11-24 (POST-1), on the user's instruction to implement
+[`plans/post-1.md`](../plans/post-1.md). The patch and the pipeline are changed;
+**validated on 2026-12-19** by the acceptance runs on the Nov 24 2026 build
+([`evidence/2026-12-19-post-1/README.md`](../evidence/2026-12-19-post-1/README.md)): A0 (without `.objects`), A1, A2, A3,
+A4 and A5 pass on a 9x9x9 BFO pair; A6 and A7 were not run.
+Amends D-011 and D-021; reverses the "not now" on item 2.11 of
+`plans/simplify-1.md`.  
+- Patch B gains `LDUMPCOCC_POST`. With it, the SOC-free SCF writes `COCC.dat`
+  from the orbitals in memory after its first electronic minimization, with
+  the same contraction routine as before and the label `POST_LOOP final CPROJ`.
+  The pipeline sets the tag on every spiral SCF (a twelfth owned tag).
+- `dmi dumps` writes `dump_C` only. `trace_run` reads `RUN/COCC.dat` and
+  accepts only the `POST_LOOP` label. `dump_P` survives only as the by-hand
+  M1 run, once per build.
+- `LDUMPONLY` is removed from the patch, with its two `GOTO` paths.
+- D-021's one guard, "`COCC.dat` newer than its parent's OUTCAR", is dropped.
+  The SCF writes `COCC.dat` before its OUTCAR closes, so the comparison is
+  always true and has no simple replacement. The label check and the
+  missing-file error replace it.
+- The patch now stops on three conditions it used to pass silently: a dump with
+  `NCORE > 1`, a `CPROJ` or `COCC` dump with `ISYM` other than -1, and
+  `LDUMPCOCC_POST` with `LSORBIT = T` or with `LDUMPCOCC`.
+
+**Reason:** in TEN-07 Stage A the 31 `dump_P` runs took about 155 s each
+against about 400 s per SCF, 28% of the tree, to reread a state the SCF already
+held. The dump from memory also avoids the single-precision WAVECAR.
+`LDUMPONLY` had one use, a cheap `dump_P`, and two faults (it rewrote CHGCAR,
+and it always failed with `LDUMPCSO`).
+**Evidence (2026-12-19):** on the GPU build the SCF's own COCC equals an
+old-style `dump_P` to 6.5e-10, and T to 1.5e-10 eV (A2, one state), so the
+host occupations are current at the hook. The q0 and pair energies equal the
+Stage B record and T agrees to 2.3e-10 eV (A4). Not run: A6 (reader refusals)
+and A7 (flags off); the `NCORE` guard cannot fire on the GPU build. Trees made
+before POST-1 (with `dump_P/COCC.dat`) are read with a pre-merge checkout.
+**Authority:** [`plans/post-1.md`](../plans/post-1.md).
